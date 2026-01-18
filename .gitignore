@@ -1,0 +1,17 @@
+# Project place file
+/*.rbxlx
+/*.rbxl
+
+# Roblox Studio lock files
+/*.rbxlx.lock
+/*.rbxl.lock
+
+/Packages
+sourcemap.json
+.lune/old_enums/
+
+# Local folders
+/Local
+/local
+.env
+.VSCodeCounter/

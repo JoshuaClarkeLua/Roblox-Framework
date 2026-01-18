@@ -1,0 +1,74 @@
+{
+    "name": "Framework",
+    "servePlaceIds": [],
+    "tree": {
+      "$className": "DataModel",
+  
+      "ReplicatedStorage": {
+        "$className": "ReplicatedStorage",
+        "Packages": {
+            "$className": "Folder",
+            "$path": "Packages"
+        },
+        "Modules": {
+          "$className": "Folder",
+          "$path": "src/ReplicatedStorage/Modules"
+        },
+        "Controllers": {
+          "$className": "Folder",
+          "$path": "src/ReplicatedStorage/Controllers"
+        },
+        "Components": {
+          "$className": "Folder",
+          "$path": "src/Components/Client"
+        },
+        "Remotes": {
+          "$className": "Folder",
+          "$path": "src/ReplicatedStorage/Remotes"
+        },
+        "Utils": {
+          "$className": "Folder",
+          "$path": "src/ReplicatedStorage/Utils"
+        }
+      },
+  
+      "ServerScriptService": {
+        "$className": "ServerScriptService",
+        "Modules": {
+          "$className": "Folder",
+          "$path": "src/ServerScriptService/Modules"
+        },
+        "Scripts": {
+          "$className": "Folder",
+          "$path": "src/ServerScriptService/Scripts"
+        },
+        "Services": {
+          "$className": "Folder",
+          "$path": "src/ServerScriptService/Services"
+        },
+        "Components": {
+          "$className": "Folder",
+          "$path": "src/Components/Server"
+        }
+      },
+  
+      "StarterPlayer": {
+        "$className": "StarterPlayer",
+        "StarterPlayerScripts": {
+            "$className": "StarterPlayerScripts",
+            "$path": "src/StarterPlayer/StarterPlayerScripts"
+        },
+        "StarterCharacterScripts": {
+            "$className": "StarterCharacterScripts",
+            "$path": "src/StarterPlayer/StarterCharacterScripts"
+        }
+      },
+  
+      "ReplicatedFirst": {
+        "$className": "ReplicatedFirst",
+        "Modules": {
+            "$path": "src/ReplicatedFirst"
+        }
+      }
+    }
+  }
