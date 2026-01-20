@@ -3,6 +3,7 @@ local module = {}
 export type Validate = boolean | string | ((...unknown) -> (boolean, string?))
 export type AssertParamFn = (value: any, ...Validate) -> AssertParamFn
 
+--VALIDATION------------------------------------------
 local function validateClassOrType(type: string, value: any): boolean
 	local _type = typeof(value)
 	if type == "Instance" then
@@ -91,33 +92,31 @@ function module.is(value: any, ...: Validate)
 end
 
 --PARAM------------------------------------------
-do
-	local function _assertParam(value: any, index: number, ...: Validate)
-		local success, err = module.isValid(value, ...)
-		local _type = typeof(value)
-		if not success then
-			error(`Invalid parameter #{index}: {err}`, index)
-		end
+local function _assertParam(value: any, index: number, ...: Validate)
+	local success, err = module.isValid(value, ...)
+	local _type = typeof(value)
+	if not success then
+		error(`Invalid parameter #{index}: {err}`, index)
 	end
+end
 
-	local index = 0
-	local function assertParam(value: any, ...: Validate): AssertParamFn
-		index += 1
-		_assertParam(value, index, ...)
-		return assertParam
-	end
+local index = 0
+local function assertParam(value: any, ...: Validate): AssertParamFn
+	index += 1
+	_assertParam(value, index, ...)
+	return assertParam
+end
 
-	function module.isInt(value: any): boolean
-		if type(value) ~= 'number' then
-			return false
-		end
-		return value % 1 == 0
+function module.isInt(value: any): boolean
+	if type(value) ~= 'number' then
+		return false
 	end
+	return value % 1 == 0
+end
 
-	function module.param(value: any, ...: Validate): AssertParamFn
-		index = 0
-		return assertParam(value, ...)
-	end
+function module.param(value: any, ...: Validate): AssertParamFn
+	index = 0
+	return assertParam(value, ...)
 end
 
 return module

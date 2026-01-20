@@ -5,13 +5,12 @@ local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
 
 -- Imports
-local Gamepass = require(ReplicatedStorage.Modules.Configs.Monetization.Gamepass)
 local ClientState = require(ReplicatedStorage.Controllers.GameController.ClientState)
 local SessionController = require(ReplicatedStorage.Controllers.SessionController)
 local MarketplaceSystem = require(ReplicatedStorage.Modules.Common.MarketplaceSystem)
+local Gamepass = require(ReplicatedStorage.Modules.Configs.Common.Monetization.Gamepass)
 local Fusion = require(ReplicatedStorage.Packages.Fusion)
-local observeAttribute = require(ReplicatedStorage.Utils.Function.observeAttribute)
-local observeProperty = require(ReplicatedStorage.Utils.Function.observeProperty)
+local RobloxUtil = require(ReplicatedStorage.Utils.RobloxUtil)
 
 local player = Players.LocalPlayer
 local session: SessionController.Session
@@ -49,12 +48,12 @@ local function loadCore(): ()
 	state.OwnedGamepasses:set(_passes)
 
 	-- preferred input
-	observeProperty(UserInputService, "PreferredInput", function(val: Enum.PreferredInput)
+	RobloxUtil.observeProperty(UserInputService, "PreferredInput", function(val: Enum.PreferredInput)
 		state.PreferredInput:set(val)
 	end)
 
 	-- mouse locked
-	observeAttribute(player, "MouseLocked", function(val: boolean)
+	RobloxUtil.observeAttribute(player, "MouseLocked", function(val: boolean)
 		state.MouseLocked:set(val == true)
 	end)
 end

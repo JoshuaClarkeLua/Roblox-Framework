@@ -7,3 +7,9 @@ return {
 	purchase_prompt_started = Signal.new() :: Signal.Signal<>,
 	purchase_prompt_finished = Signal.new() :: Signal.Signal<>,
 }
+
+--[[
+	Merge all monetization stuff under MarketplaceSystem
+	including all events and :Fire() calls should be internal.
+
+]]

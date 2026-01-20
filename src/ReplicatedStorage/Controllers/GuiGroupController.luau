@@ -1,10 +1,11 @@
 -- JCL
 --!strict
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local Controller = require(ReplicatedStorage.Modules.Framework.Controller)
+
+local FusionUtil = require(ReplicatedStorage.Interface.Modules.FusionUtil)
+local Controller = require(ReplicatedStorage.Modules.Common.Framework.Controller)
 local Fusion = require(ReplicatedStorage.Packages.Fusion)
 
-local FusionUtil = require(ReplicatedStorage.Utils.FusionUtil)
 local PriorityQueue = require(ReplicatedStorage.Packages.PriorityQueue)
 
 local DEFAULT_GROUP = "hud"

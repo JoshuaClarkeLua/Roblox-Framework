@@ -4,16 +4,16 @@
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
-local Controller = require(ReplicatedStorage.Modules.Framework.Controller)
+local RobloxUtil = require(ReplicatedStorage.Utils.RobloxUtil)
+local Assert = require(ReplicatedStorage.Utils.Assert)
+local Controller = require(ReplicatedStorage.Modules.Common.Framework.Controller)
 local Fusion = require(ReplicatedStorage.Packages.Fusion)
-local FusionUtil = require(ReplicatedStorage.Utils.FusionUtil)
-local PolicyDefaults = require(ReplicatedStorage.Modules.Configs.Core.Policy.PolicyDefaults)
+local FusionUtil = require(ReplicatedStorage.Interface.Modules.FusionUtil)
+local PolicyDefaults = require(ReplicatedStorage.Modules.Configs.Common.Policy.PolicyDefaults)
 local Replica = require(ReplicatedStorage.Packages.Replica)
-local SaveReplica = require(ReplicatedStorage.Modules.Configs.PlayerData.SaveReplica)
-local SessionReplica = require(ReplicatedStorage.Modules.Configs.PlayerData.SessionReplica)
+local SaveReplica = require(ReplicatedStorage.Modules.Configs.Common.Datastore.SaveReplica)
+local SessionReplica = require(ReplicatedStorage.Modules.Configs.Common.Session.SessionReplica)
 local Signal = require(ReplicatedStorage.Packages.Signal)
-local observeAttribute = require(ReplicatedStorage.Utils.Util.observeAttribute)
-local paramAssert = require(ReplicatedStorage.Utils.Util.paramAssert)
 
 local SAVE_DATA: { [Player]: SaveReplica.Replica } = {}
 local TEMP_DATA: { [Player]: SessionReplica.Replica } = {}
@@ -21,7 +21,7 @@ local SESSIONS: { [Player]: Session } = {}
 local OnSessionReceived = Signal.new() :: Signal.Signal<Player, Session>
 
 local controller = {}
-local state = { scope = FusionUtil.scoped() }
+local state = { scope = Fusion.scoped(Fusion) }
 local scope = state.scope
 state.policies = scope:Value(table.clone(PolicyDefaults))
 
@@ -83,7 +83,7 @@ end
 
 function controller:OnInit()
 	for policy in pairs(PolicyDefaults) do
-		observeAttribute(Players.LocalPlayer, policy, function(value)
+		RobloxUtil.observeAttribute(Players.LocalPlayer, policy, function(value)
 			local policies = scope.peek(state.policies)
 			policies[policy] = if value ~= nil then value else PolicyDefaults[policy]
 			state.policies:set(policies)
@@ -101,7 +101,7 @@ function controller:OnStart()
 end
 
 function controller:GetSession(player: Player): Session
-	paramAssert(player, "Player")
+	Assert.param(player, "Player")
 	if not controller:IsLoaded(player) then
 		error("Tried getting session for player that is not loaded")
 	end
@@ -109,12 +109,12 @@ function controller:GetSession(player: Player): Session
 end
 
 function controller:IsLoaded(player: Player): boolean
-	paramAssert(player, "Player")
+	Assert.param(player, "Player")
 	return isStarted() and SESSIONS[player] ~= nil
 end
 
 function controller:OnSessionReceived(listener: (player: Player, session: Session) -> ()): RBXScriptConnection
-	paramAssert(listener, "function")
+	Assert.param(listener, "function")
 	if isStarted() then
 		for player, session in pairs(SESSIONS) do
 			listener(player, session)
@@ -124,7 +124,7 @@ function controller:OnSessionReceived(listener: (player: Player, session: Sessio
 end
 
 function controller:WaitForSession(player: Player): Session?
-	paramAssert(player, "Player")
+	Assert.param(player, "Player")
 	local session
 	if controller:IsLoaded(player) then
 		session = controller:GetSession(player)

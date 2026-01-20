@@ -28,7 +28,7 @@ end
 	Only use this if your code doesn't require the dependencies to be
 	updated immediately after values have been added to the table.
 ]=]
-function module.queueTableUpdate(state: Value<{ [any]: any }>): ()
+function module.queueTableUpdate(state: Fusion.Value<{ [any]: any }>): ()
 	if tableUpdates[state] == nil then
 		tableUpdates[state] = true
 		Promise.defer(function(resolve, _, cancel)

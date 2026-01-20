@@ -1,10 +1,8 @@
 -- JCL
 --!strict
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local SoundService = game:GetService("SoundService")
 local UserInputService = game:GetService("UserInputService")
 
-local Sound = require(ReplicatedStorage.Modules.Sound)
 local Fusion = require(ReplicatedStorage.Packages.Fusion)
 local ScaleAnim = require(script.Parent.Parent.Animation.ScaleAnim)
 local Functions = require(script.Parent.Parent.Functions)
@@ -43,21 +41,21 @@ local ANIM_ROT = {
 	DOWN = 0,
 }
 
-local sfx = SoundService:FindFirstChild("SFX")
-local HOVER_SOUND = "rbxassetid://119354387183704"
-local CLICK_SOUND = "rbxassetid://15675032796"
-local hoverSound = Sound.new(HOVER_SOUND, {
-	Volume = 1,
-	PlaybackSpeed = 1.75,
-	-- TimePosition = 0.015,
-	SoundGroup = sfx,
-})
-local clickSound = Sound.new(CLICK_SOUND, {
-	Volume = 1,
-	PlaybackSpeed = 1.05,
-	-- TimePosition = 0.005,
-	SoundGroup = sfx,
-})
+-- local sfx = SoundService:FindFirstChild("SFX")
+-- local HOVER_SOUND = "rbxassetid://119354387183704"
+-- local CLICK_SOUND = "rbxassetid://15675032796"
+-- local hoverSound = Sound.new(HOVER_SOUND, {
+-- 	Volume = 1,
+-- 	PlaybackSpeed = 1.75,
+-- 	-- TimePosition = 0.015,
+-- 	SoundGroup = sfx,
+-- })
+-- local clickSound = Sound.new(CLICK_SOUND, {
+-- 	Volume = 1,
+-- 	PlaybackSpeed = 1.05,
+-- 	-- TimePosition = 0.005,
+-- 	SoundGroup = sfx,
+-- })
 
 return function(scope: Scope, btn: GuiButton)
 	return function(
@@ -74,14 +72,12 @@ return function(scope: Scope, btn: GuiButton)
 		-- onDownStart
 		local onDownStart = props.onDownStart
 		props.onDownStart = function()
-			clickSound:Play()
 			if onDownStart then
 				onDownStart()
 			end
 		end
 		local onHoverStart = props.onHoverStart
 		props.onHoverStart = function()
-			hoverSound:Play()
 			if onHoverStart then
 				onHoverStart()
 			end

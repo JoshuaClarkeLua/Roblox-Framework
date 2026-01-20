@@ -1,16 +1,16 @@
---!strict
 --[[ Author: @JCLDEV (Roblox) - Discord: jcl. ]]
---
-local RBLX_MarketplaceService = game:GetService("MarketplaceService")
+--[=[
+	@class MonetizationSystem
+	Handles all MonetizationSystem related events and functions.
+]=]
+local MarketplaceService = game:GetService("MonetizationSystem")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
-local DebugConfig = require(ReplicatedStorage.Modules.Configs.Core.DebugConfig)
 local Promise = require(ReplicatedStorage.Packages.Promise)
 local Signal = require(ReplicatedStorage.Packages.Signal)
-local Util = require(ReplicatedStorage.Utils.Util)
-local Function = require(ReplicatedStorage.Utils.Function)
+local LuaUtil = require(ReplicatedStorage.Utils.LuaUtil)
 
 export type Receipt = {
 	PurchaseId: number,
@@ -97,13 +97,13 @@ local MEMBERSHIP_CHANGE_HANDLER: MembershipChangeHandler?
 local PROMPT_STARTED_HANDLER: ((player: Player) -> ())?
 local PROMPT_FINISHED_HANDLER: ((player: Player) -> ())?
 
-local PASS_INFO: { [number]: ProductInfo } = {}
-local PROD_INFO: { [number]: ProductInfo } = {}
-local SUBSCRIPTION_INFO: { [string]: ProductInfo } = {}
+local PASS_INFO: { [number]: ProductInfo | Promise.TypedPromise<ProductInfo> } = {}
+local PROD_INFO: { [number]: ProductInfo | Promise.TypedPromise<ProductInfo> } = {}
+local SUBSCRIPTION_INFO: { [string]: ProductInfo | Promise.TypedPromise<ProductInfo> } = {}
 local PASS_LIST: { number } = {}
 local PROD_LIST: { number } = {}
 local SUBSCRIPTION_LIST: { string } = {}
-local LOAD_PROMISES: { [Player]: Promise.Promise<any> } = {}
+local LOAD_PROMISES: { [Player]: Promise.Promise } = {}
 local PLAYER_PASS_DATA: { [Player]: { [number]: boolean } } = {}
 local STARTED = false
 
@@ -131,17 +131,17 @@ local function waitForInfoLoaded(): ()
 	Promise.allSettled(promises):await()
 end
 
-local function ownsGamepass(player: Player, gamepassId: number): Promise.Promise<boolean>
+local function ownsGamepass(player: Player, gamepassId: number): Promise.TypedPromise<boolean>
 	return Promise.try(
-		RBLX_MarketplaceService.UserOwnsGamePassAsync,
-		RBLX_MarketplaceService,
+		MarketplaceService.UserOwnsGamePassAsync,
+		MarketplaceService,
 		player.UserId,
 		gamepassId
 	)
 		:catch(warn)
 end
 
-local function loadGamepassData(player: Player): Promise.Promise<{ [number]: boolean }>
+local function loadGamepassData(player: Player): Promise.TypedPromise<{ [number]: boolean }>
 	local data = {}
 	local promises = {}
 	for _, gamepassId in ipairs(PASS_LIST) do
@@ -157,7 +157,7 @@ local function firePromptStartedHandler(player: Player): ()
 	if not PROMPT_STARTED_HANDLER then
 		return
 	end
-	local success, res = pcall(Function.noYield, PROMPT_STARTED_HANDLER, player)
+	local success, res = pcall(LuaUtil.noYield, PROMPT_STARTED_HANDLER, player)
 	if not success then
 		warn(`Purchase prompt started handler failed:\n{res}`)
 	end
@@ -167,7 +167,7 @@ local function firePromptFinishedHandler(player: Player): ()
 	if not PROMPT_FINISHED_HANDLER then
 		return
 	end
-	local success, res = pcall(Function.noYield, PROMPT_FINISHED_HANDLER, player)
+	local success, res = pcall(LuaUtil.noYield, PROMPT_FINISHED_HANDLER, player)
 	if not success then
 		warn(`Purchase prompt finished handler failed:\n{res}`)
 	end
@@ -178,7 +178,7 @@ local function firePurchasePromptHandler(player: Player, productId: number, prod
 	if not PURCHASE_PROMPT_HANDLER then
 		return
 	end
-	local success, res = pcall(Function.noYield, PURCHASE_PROMPT_HANDLER, player, productId, productType)
+	local success, res = pcall(LuaUtil.noYield, PURCHASE_PROMPT_HANDLER, player, productId, productType)
 	if not success then
 		warn(`Product purchase prompt handler for '{productId}' failed:\n{res}`)
 	end
@@ -188,7 +188,7 @@ local function fireProductPurchaseFinishedHandler(player: Player, productId: num
 	if not PROD_PROMPT_FINISHED_HANDLER then
 		return
 	end
-	local success, res = pcall(Function.noYield, PROD_PROMPT_FINISHED_HANDLER, player, productId, purchased)
+	local success, res = pcall(LuaUtil.noYield, PROD_PROMPT_FINISHED_HANDLER, player, productId, purchased)
 	if not success then
 		warn(`Product purchase prompt finished handler for '{productId}' failed:\n{res}`)
 	end
@@ -199,7 +199,7 @@ local function fireSubscriptionPromptHandler(player: Player, subscriptionId: str
 	if not SUBSCRIPTION_PROMPT_HANDLER then
 		return
 	end
-	local success, res = pcall(Function.noYield, SUBSCRIPTION_PROMPT_HANDLER, player, subscriptionId)
+	local success, res = pcall(LuaUtil.noYield, SUBSCRIPTION_PROMPT_HANDLER, player, subscriptionId)
 	if not success then
 		warn(`Subscription purchase prompt handler for '{subscriptionId}' failed:\n{res}`)
 	end
@@ -210,7 +210,7 @@ local function firePremiumPromptHandler(player: Player): ()
 	if not PREMIUM_PROMPT_HANDLER then
 		return
 	end
-	local success, res = pcall(Function.noYield, PREMIUM_PROMPT_HANDLER, player)
+	local success, res = pcall(LuaUtil.noYield, PREMIUM_PROMPT_HANDLER, player)
 	if not success then
 		warn(`Premium purchase prompt handler failed:\n{res}`)
 	end
@@ -226,7 +226,7 @@ local function fireProductPurchaseHandler(
 		warn(`Purchase processing failed: Product purchase success handler was not set`)
 		return Enum.ProductPurchaseDecision.NotProcessedYet
 	end
-	local success, res = pcall(Function.noYield, handler, player, productId, receipt)
+	local success, res = pcall(LuaUtil.noYield, handler, player, productId, receipt)
 	if not success then
 		warn(`Product purchase success handler failed for '{productId}':\n{res}`)
 		return Enum.ProductPurchaseDecision.NotProcessedYet
@@ -244,7 +244,7 @@ local function fireGamepassPurchaseHandler(player: Player, gamepassId: number): 
 		warn(`Purchase processing failed: Gamepass purchase success handler was not set`)
 		return
 	end
-	local success, res = pcall(Function.noYield, handler, player, gamepassId)
+	local success, res = pcall(LuaUtil.noYield, handler, player, gamepassId)
 	if not success then
 		warn(`Gamepass purchase success handler failed for '{gamepassId}':\n{res}`)
 	end
@@ -254,7 +254,7 @@ local function fireSubscriptionChangeHandler(player: Player, subscriptionId: str
 	if not SUBSCRIPTION_CHANGE_HANDLER then
 		return
 	end
-	local success, res = pcall(Function.noYield, SUBSCRIPTION_CHANGE_HANDLER, player, subscriptionId, status)
+	local success, res = pcall(LuaUtil.noYield, SUBSCRIPTION_CHANGE_HANDLER, player, subscriptionId, status)
 	if not success then
 		warn(`Subscription purchase success handler for '{subscriptionId}' failed:\n{res}`)
 	end
@@ -264,7 +264,7 @@ local function fireMembershipChangedHandler(player: Player, membershipType: Enum
 	if not MEMBERSHIP_CHANGE_HANDLER then
 		return
 	end
-	local success, res = pcall(Function.noYield, MEMBERSHIP_CHANGE_HANDLER, player, membershipType)
+	local success, res = pcall(LuaUtil.noYield, MEMBERSHIP_CHANGE_HANDLER, player, membershipType)
 	if not success then
 		warn(`Membership change handler failed for '{player.UserId}':\n{res}`)
 	end
@@ -328,7 +328,7 @@ local function onPlayerMembershipChanged(player: Player): ()
 end
 
 local function onSubscriptionStatusChanged(player: Player, id: string): ()
-	local success, status = pcall(RBLX_MarketplaceService.GetUserSubscriptionStatusAsync, RBLX_MarketplaceService, player, id)
+	local success, status = pcall(MarketplaceService.GetUserSubscriptionStatusAsync, MarketplaceService, player, id)
 	if not success then
 		warn(`Failed to get subscription status for '{id}':\n{status}`)
 		return
@@ -368,26 +368,26 @@ local function assertNotStarted(err: string): ()
 end
 
 --[=[
-	@class MarketplaceService
-	Handles all MarketplaceService related events and functions.
+	@class MonetizationSystem
+	Handles all MonetizationSystem related events and functions.
 ]=]
-local MarketplaceService = {}
+local MonetizationSystem = {}
 
-function MarketplaceService.init(): ()
-	assertNotStarted("MarketplaceService:StartAsync() cannot be called after MarketplaceService has started")
+function MonetizationSystem.init(): ()
+	assertNotStarted("MonetizationSystem:StartAsync() cannot be called after MonetizationSystem has started")
 	STARTED = true
 	Players.UserSubscriptionStatusChanged:Connect(onSubscriptionStatusChanged)
 	Players.PlayerMembershipChanged:Connect(onPlayerMembershipChanged)
-	RBLX_MarketplaceService.PromptGamePassPurchaseFinished:Connect(onPromptGamePassPurchaseFinished)
-	RBLX_MarketplaceService.PromptProductPurchaseFinished:Connect(onPromptProductPurchaseFinished)
-	RBLX_MarketplaceService.PromptSubscriptionPurchaseFinished:Connect(firePromptFinishedHandler)
-	RBLX_MarketplaceService.PromptPremiumPurchaseFinished:Connect(firePromptFinishedHandler)
+	MarketplaceService.PromptGamePassPurchaseFinished:Connect(onPromptGamePassPurchaseFinished)
+	MarketplaceService.PromptProductPurchaseFinished:Connect(onPromptProductPurchaseFinished)
+	MarketplaceService.PromptSubscriptionPurchaseFinished:Connect(firePromptFinishedHandler)
+	MarketplaceService.PromptPremiumPurchaseFinished:Connect(firePromptFinishedHandler)
 
 	if RunService:IsServer() then
 		if not RECEIPT_VALIDATOR then
-			error("MarketplaceService:SetReceiptValidator(validator) must be set before starting")
+			error("MonetizationSystem:SetReceiptValidator(validator) must be set before starting")
 		end
-		RBLX_MarketplaceService.ProcessReceipt = onProcessReceipt
+		MarketplaceService.ProcessReceipt = onProcessReceipt
 
 		waitForInfoLoaded() -- Wait for all passes and products' info to load
 
@@ -400,24 +400,24 @@ function MarketplaceService.init(): ()
 		waitForInfoLoaded() -- Wait for all passes and products' info to load
 		onPlayerAdded(Players.LocalPlayer)
 		-- Wait for LocalPlayer's data to load in
-		MarketplaceService:OnPlayerLoaded(Players.LocalPlayer):await()
+		MonetizationSystem:OnPlayerLoaded(Players.LocalPlayer):await()
 	end
 end
 
 --[=[
 	@method AddGamepass
-	@within MarketplaceService
+	@within MonetizationSystem
 	@server
 
-	Adds a gamepass to the MarketplaceService.
+	Adds a gamepass to the MonetizationSystem.
 
 	@param id number -- The gamepass id
 	@param processor (player: Player, gamepassId: number) -> () -- Called when a gamepass is purchased
 ]=]
-function MarketplaceService:AddGamepass(id: number): ()
-	assertNotStarted("MarketplaceService:AddGamepass() cannot be called after MarketplaceService has started")
+function MonetizationSystem:AddGamepass(id: number): ()
+	assertNotStarted("MonetizationSystem:AddGamepass() cannot be called after MonetizationSystem has started")
 	table.insert(PASS_LIST, id)
-	PASS_INFO[id] = Promise.try(RBLX_MarketplaceService.GetProductInfo, RBLX_MarketplaceService, id, Enum.InfoType.GamePass)
+	PASS_INFO[id] = Promise.try(MarketplaceService.GetProductInfo, MarketplaceService, id, Enum.InfoType.GamePass)
 		:andThen(function(info: ProductInfo)
 			PASS_INFO[id] = info
 			onInfoLoaded:Fire(id, Enum.InfoType.GamePass, info)
@@ -427,18 +427,18 @@ end
 
 --[=[
 	@method AddProduct
-	@within MarketplaceService
+	@within MonetizationSystem
 	@server
 
-	Adds a developer product to the MarketplaceService.
+	Adds a developer product to the MonetizationSystem.
 
 	@param id number -- The product id
 	@param processor (player: Player, productId: number) -> Enum.ProductPurchaseDecision -- Called when a product is purchased
 ]=]
-function MarketplaceService:AddProduct(id: number): ()
-	assertNotStarted("MarketplaceService:AddProduct() cannot be called after MarketplaceService has started")
+function MonetizationSystem:AddProduct(id: number): ()
+	assertNotStarted("MonetizationSystem:AddProduct() cannot be called after MonetizationSystem has started")
 	table.insert(PROD_LIST, id)
-	PROD_INFO[id] = Promise.try(RBLX_MarketplaceService.GetProductInfo, RBLX_MarketplaceService, id, Enum.InfoType.Product)
+	PROD_INFO[id] = Promise.try(MarketplaceService.GetProductInfo, MarketplaceService, id, Enum.InfoType.Product)
 		:andThen(function(info: ProductInfo)
 			PROD_INFO[id] = info
 			onInfoLoaded:Fire(id, Enum.InfoType.Product, info)
@@ -446,13 +446,13 @@ function MarketplaceService:AddProduct(id: number): ()
 		end)
 end
 
-function MarketplaceService:AddSubscription(id: string): ()
+function MonetizationSystem:AddSubscription(id: string): ()
 	if RunService:IsServer() then
 		error("AddSubscription() can only be called on the client")
 	end
-	assertNotStarted("MarketplaceService:AddSubscription() cannot be called after MarketplaceService has started")
+	assertNotStarted("MonetizationSystem:AddSubscription() cannot be called after MonetizationSystem has started")
 	table.insert(SUBSCRIPTION_LIST, id)
-	SUBSCRIPTION_INFO[id] = Promise.try(RBLX_MarketplaceService.GetSubscriptionProductInfoAsync, RBLX_MarketplaceService, id)
+	SUBSCRIPTION_INFO[id] = Promise.try(MarketplaceService.GetSubscriptionProductInfoAsync, MarketplaceService, id)
 		:andThen(function(info: ProductInfo)
 			SUBSCRIPTION_INFO[id] = info
 			onInfoLoaded:Fire(id, Enum.InfoType.Subscription, info)
@@ -462,14 +462,14 @@ end
 
 --[[
 	@method SetReceiptValidator
-	@within MarketplaceService
+	@within MonetizationSystem
 	@server
 
 	Used to check if a receipt should be processed or not.
 
 	@param validator (player: Player, receipt: Receipt) -> boolean -- Called when a receipt is being processed
 ]]
-function MarketplaceService:SetReceiptValidator(validator: ReceiptValidator): ()
+function MonetizationSystem:SetReceiptValidator(validator: ReceiptValidator): ()
 	if not RunService:IsServer() then
 		error("SetReceiptValidator() can only be called on the server")
 	end
@@ -477,111 +477,111 @@ function MarketplaceService:SetReceiptValidator(validator: ReceiptValidator): ()
 		error("Receipt Validator was already set")
 	end
 	assertNotStarted(
-		"MarketplaceService:SetReceiptValidator() cannot be called after MarketplaceService has started"
+		"MonetizationSystem:SetReceiptValidator() cannot be called after MonetizationSystem has started"
 	)
 	RECEIPT_VALIDATOR = validator
 end
 
 --[=[
 	@method SetPromptStartedHandler
-	@within MarketplaceService
+	@within MonetizationSystem
 
 	Used to set a listener for when a purchase prompt is started.
 
 	@param listener (player: Player) -> () -- Called when a purchase prompt is started
 ]=]
-function MarketplaceService:SetPromptStartedHandler(handler: (player: Player) -> ()): ()
+function MonetizationSystem:SetPromptStartedHandler(handler: (player: Player) -> ()): ()
 	if PROMPT_STARTED_HANDLER ~= nil then
 		error("PromptStartedHandler was already set")
 	end
 	assertNotStarted(
-		"MarketplaceService:SetPromptStartedHandler() cannot be called after MarketplaceService has started"
+		"MonetizationSystem:SetPromptStartedHandler() cannot be called after MonetizationSystem has started"
 	)
 	PROMPT_STARTED_HANDLER = handler
 end
 
 --[=[
 	@method SetPromptFinishedHandler
-	@within MarketplaceService
+	@within MonetizationSystem
 
 	Used to set a listener for when a purchase prompt is finished.
 
 	@param listener (player: Player) -> () -- Called when a purchase prompt is finished
 ]=]
-function MarketplaceService:SetPromptFinishedHandler(handler: (player: Player) -> ()): ()
+function MonetizationSystem:SetPromptFinishedHandler(handler: (player: Player) -> ()): ()
 	if PROMPT_FINISHED_HANDLER ~= nil then
 		error("PromptFinishedHandler was already set")
 	end
 	assertNotStarted(
-		"MarketplaceService:SetPromptFinishedHandler() cannot be called after MarketplaceService has started"
+		"MonetizationSystem:SetPromptFinishedHandler() cannot be called after MonetizationSystem has started"
 	)
 	PROMPT_FINISHED_HANDLER = handler
 end
 
 --[=[
 	@method SetPurchasePromptHandler
-	@within MarketplaceService
+	@within MonetizationSystem
 
 	Used to set a listener for when a purchase is prompted.
 
 	@param productId number -- Product or gamepass id
 	@param listener (player: Player, productId: number, productType: Enum.InfoType) -> () -- Called when a product or gamepass is prompted
 ]=]
-function MarketplaceService:SetPurchasePromptHandler(handler: PurchasePromptHandler): ()
+function MonetizationSystem:SetPurchasePromptHandler(handler: PurchasePromptHandler): ()
 	if PURCHASE_PROMPT_HANDLER ~= nil then
 		error("PurchasePromptHandler was already set")
 	end
 	assertNotStarted(
-		"MarketplaceService:SetPurchasePromptHandler() cannot be called after MarketplaceService has started"
+		"MonetizationSystem:SetPurchasePromptHandler() cannot be called after MonetizationSystem has started"
 	)
 	PURCHASE_PROMPT_HANDLER = handler
 end
 
 --[=[
 	@method SetSubscriptionPromptHandler
-	@within MarketplaceService
+	@within MonetizationSystem
 
 	Used to set a listener for when a subscription is prompted.
 
 	@param listener (player: Player, subscriptionType: SubscriptionType, subscriptionId: string?) -> () -- Called when a subscription is prompted
 ]=]
-function MarketplaceService:SetSubscriptionPromptHandler(handler: SubscriptionPromptHandler): ()
+function MonetizationSystem:SetSubscriptionPromptHandler(handler: SubscriptionPromptHandler): ()
 	if SUBSCRIPTION_PROMPT_HANDLER ~= nil then
 		error("SubscriptionPromptHandler was already set")
 	end
 	assertNotStarted(
-		"MarketplaceService:SetSubscriptionPromptHandler() cannot be called after MarketplaceService has started"
+		"MonetizationSystem:SetSubscriptionPromptHandler() cannot be called after MonetizationSystem has started"
 	)
 	SUBSCRIPTION_PROMPT_HANDLER = handler
 end
 
 --[=[
 	@method SetPremiumPromptHandler
-	@within MarketplaceService
+	@within MonetizationSystem
 
 	Used to set a listener for when a premium membership is prompted.
 
 	@param listener (player: Player) -> () -- Called when a premium membership is prompted
 ]=]
-function MarketplaceService:SetPremiumPromptHandler(handler: (player: Player) -> ()): ()
+function MonetizationSystem:SetPremiumPromptHandler(handler: (player: Player) -> ()): ()
 	if PREMIUM_PROMPT_HANDLER ~= nil then
 		error("PremiumPromptHandler was already set")
 	end
 	assertNotStarted(
-		"MarketplaceService:SetPremiumPromptHandler() cannot be called after MarketplaceService has started"
+		"MonetizationSystem:SetPremiumPromptHandler() cannot be called after MonetizationSystem has started"
 	)
 	PREMIUM_PROMPT_HANDLER = handler
 end
 
 --[=[
 	@method SetProductPurchaseHandler
-	@within MarketplaceService
+	@within MonetizationSystem
 
 	Used to set a listener for when a product is purchased.
 
 	@param listener (player: Player, productId: number) -> Enum.ProductPurchaseDecision -- Called when a product is purchased
 ]=]
-function MarketplaceService:SetProductPurchaseHandler(handler: ProductPurchaseHandler): ()
+function MonetizationSystem:SetProductPurchaseHandler(handler: ProductPurchaseHandler): ()
 	if RunService:IsClient() then
 		error("SetProductPurchaseHandler() can only be called on the server")
 	end
@@ -589,115 +589,120 @@ function MarketplaceService:SetProductPurchaseHandler(handler: ProductPurchaseHa
 		error("ProductPurchaseHandler was already set")
 	end
 	assertNotStarted(
-		"MarketplaceService:SetProductPurchaseHandler() cannot be called after MarketplaceService has started"
+		"MonetizationSystem:SetProductPurchaseHandler() cannot be called after MonetizationSystem has started"
 	)
 	PROD_PURCHASE_HANDLER = handler
 end
 
-function MarketplaceService:SetProductPurchaseFinishedHandler(handler: ProductPurchaseFinishedHandler): ()
+function MonetizationSystem:SetProductPurchaseFinishedHandler(handler: ProductPurchaseFinishedHandler): ()
 	if RunService:IsServer() then
 		error("SetProductPurchaseFinishedHandler() can only be called on the client")
 	end
 	assertNotStarted(
-		"MarketplaceService:SetProductPurchaseFinishedHandler() cannot be called after MarketplaceService has started"
+		"MonetizationSystem:SetProductPurchaseFinishedHandler() cannot be called after MonetizationSystem has started"
 	)
 	PROD_PROMPT_FINISHED_HANDLER = handler
 end
 
 --[=[
 	@method SetGamepassPurchaseHandler
-	@within MarketplaceService
+	@within MonetizationSystem
 
 	Used to set a listener for when a gamepass is purchased.
 
 	@param listener (player: Player, gamepassId: number) -> () -- Called when a gamepass is purchased
 ]=]
-function MarketplaceService:SetGamepassPurchaseHandler(handler: GamepassPurchaseHandler): ()
+function MonetizationSystem:SetGamepassPurchaseHandler(handler: GamepassPurchaseHandler): ()
 	if PASS_PURCHASE_HANDLER ~= nil then
 		error("GamepassPurchaseHandler was already set")
 	end
 	assertNotStarted(
-		"MarketplaceService:SetGamepassPurchaseHandler() cannot be called after MarketplaceService has started"
+		"MonetizationSystem:SetGamepassPurchaseHandler() cannot be called after MonetizationSystem has started"
 	)
 	PASS_PURCHASE_HANDLER = handler
 end
 
 --[=[
 	@method SetSubscriptionChangeHandler
-	@within MarketplaceService
+	@within MonetizationSystem
 
 	Used to set a listener for when a player's subscription status changes.
 
 	@param listener (player: Player, subscriptionId: string?) -> () -- Called when a subscription's status changes
 ]=]
-function MarketplaceService:SetSubscriptionChangeHandler(handler: SubscriptionChangeHandler): ()
+function MonetizationSystem:SetSubscriptionChangeHandler(handler: SubscriptionChangeHandler): ()
 	if SUBSCRIPTION_CHANGE_HANDLER ~= nil then
 		error("SubscriptionChangeHandler was already set")
 	end
 	assertNotStarted(
-		"MarketplaceService:SetSubscriptionChangeHandler() cannot be called after MarketplaceService has started"
+		"MonetizationSystem:SetSubscriptionChangeHandler() cannot be called after MonetizationSystem has started"
 	)
 	SUBSCRIPTION_CHANGE_HANDLER = handler
 end
 
 --[=[
 	@method SetMembershipChangeHandler
-	@within MarketplaceService
+	@within MonetizationSystem
 
 	Used to set a listener for when a player's Membership changes.
 
 	@param listener (player: Player) -> () -- Called when a player's Membership changes
 ]=]
-function MarketplaceService:SetMembershipChangeHandler(handler: MembershipChangeHandler): ()
+function MonetizationSystem:SetMembershipChangeHandler(handler: MembershipChangeHandler): ()
 	if MEMBERSHIP_CHANGE_HANDLER ~= nil then
 		error("MembershipChangeHandler was already set")
 	end
 	assertNotStarted(
-		"MarketplaceService:SetMembershipChangeHandler() cannot be called after MarketplaceService has started"
+		"MonetizationSystem:SetMembershipChangeHandler() cannot be called after MonetizationSystem has started"
 	)
 	MEMBERSHIP_CHANGE_HANDLER = handler
 end
 
 --[=[
-	@method GetInfo
-	@within MarketplaceService
+	@method GetInfoAsync
+	@within MonetizationSystem
 
-	Returns the product or gamepass info.
+	Returns the product or gamepass info once it has been loaded.
 
 	@param id number -- Product or gamepass id
 	@param infoType Enum.InfoType -- Type of info to get
-	@return Promise.Promise<ProductInfo> -- Promise that resolves with Product or Gamepass info
+	@return ProductInfo | SubscriptionProductInfo -- Product or Gamepass info
 ]=]
-function MarketplaceService:GetInfo(
+function MonetizationSystem:GetInfoAsync(
 	id: number | string,
 	infoType: Enum.InfoType
-): Promise.Promise<ProductInfo | SubscriptionProductInfo>
+): ProductInfo | SubscriptionProductInfo
 	local info
-	if infoType == Enum.InfoType.GamePass then
-		info = PASS_INFO[id]
-	elseif infoType == Enum.InfoType.Product then
-		info = PROD_INFO[id]
-	elseif infoType == Enum.InfoType.Subscription then
+	if infoType == Enum.InfoType.Subscription then
+		if typeof(id) ~= "string" then
+			error(`Invalid subscription id: '{id}'`)
+		end
 		info = SUBSCRIPTION_INFO[id]
 	else
-		error(`Invalid info type '{infoType}'`)
+		if typeof(id) ~= "number" then
+			error(`Invalid DeveloperProduct or Gamepass id: '{id}'`)
+		end
+		if infoType == Enum.InfoType.GamePass then
+			info = PASS_INFO[id]
+		elseif infoType == Enum.InfoType.Product then
+			info = PROD_INFO[id]
+		else
+			error(`Invalid info type '{infoType}'`)
+		end
 	end
-	if not Promise.is(info) then
-		return Promise.resolve(info)
-	end
-	return info
+	return if Promise.is(info) then (info :: any):expect() else info
 end
 
 --[=[
 	@method OnInfoLoaded
-	@within MarketplaceService
+	@within MonetizationSystem
 	
 	Connects a listener to the OnInfoLoaded event.
 
 	@param listener (id: number, infoType: Enum.InfoType) -> () -- Called when product or gamepass info is loaded
 	@return RBXScriptConnection -- Signal Connection
 ]=]
-function MarketplaceService:OnInfoLoaded(listener: (
+function MonetizationSystem:OnInfoLoaded(listener: (
 	id: number | string,
 	infoType: Enum.InfoType,
 	productInfo: ProductInfo
@@ -711,32 +716,27 @@ function MarketplaceService:OnInfoLoaded(listener: (
 	return onInfoLoaded:Connect(listener)
 end
 
-function MarketplaceService:PromptGamepass(player: Player, gamepassId: number): ()
+function MonetizationSystem:PromptGamepass(player: Player, gamepassId: number): ()
 	firePurchasePromptHandler(player, gamepassId, Enum.InfoType.GamePass)
-	RBLX_MarketplaceService:PromptGamePassPurchase(player, gamepassId)
+	MarketplaceService:PromptGamePassPurchase(player, gamepassId)
 end
 
-function MarketplaceService:PromptProduct(player: Player, productId: number): ()
+function MonetizationSystem:PromptProduct(player: Player, productId: number): ()
 	firePurchasePromptHandler(player, productId, Enum.InfoType.Product)
-	RBLX_MarketplaceService:PromptProductPurchase(player, productId)
+	MarketplaceService:PromptProductPurchase(player, productId)
 end
 
-function MarketplaceService:PromptSubscription(player: Player, subscriptionId: string): ()
+function MonetizationSystem:PromptSubscription(player: Player, subscriptionId: string): ()
 	fireSubscriptionPromptHandler(player, subscriptionId)
-	RBLX_MarketplaceService:PromptSubscriptionPurchase(player, subscriptionId)
+	MarketplaceService:PromptSubscriptionPurchase(player, subscriptionId)
 end
 
-function MarketplaceService:PromptPremium(player: Player): ()
+function MonetizationSystem:PromptPremium(player: Player): ()
 	firePremiumPromptHandler(player)
-	RBLX_MarketplaceService:PromptPremiumPurchase(player)
+	MarketplaceService:PromptPremiumPurchase(player)
 end
 
-function MarketplaceService:UserOwnsGamepass(player: Player, gamepassId: number): boolean
-	if RunService:IsStudio() then
-		if DebugConfig.IGNORE_GAMEPASSES then
-			return false
-		end
-	end
+function MonetizationSystem:UserOwnsGamepass(player: Player, gamepassId: number): boolean
 	if self:OnPlayerLoaded(player):getStatus() == "Started" then
 		error("UserOwnsGamepass() cannot be called before user marketplace data is loaded")
 	end
@@ -745,7 +745,7 @@ function MarketplaceService:UserOwnsGamepass(player: Player, gamepassId: number)
 		local status = cache[gamepassId]
 		if status == nil then
 			error(
-				`Gamepass '{gamepassId}' was not added to MarketplaceService. Add it using MarketplaceService:AddGamepass(id)`
+				`Gamepass '{gamepassId}' was not added to MonetizationSystem. Add it using MonetizationSystem:AddGamepass(id)`
 			)
 		end
 		return status
@@ -753,7 +753,7 @@ function MarketplaceService:UserOwnsGamepass(player: Player, gamepassId: number)
 	return false
 end
 
-function MarketplaceService:OnPlayerLoaded(player: Player): Promise.PromiseAny
+function MonetizationSystem:OnPlayerLoaded(player: Player): Promise.Promise
 	if PLAYER_PASS_DATA[player] ~= nil then
 		return Promise.resolve()
 	end
@@ -769,4 +769,4 @@ function MarketplaceService:OnPlayerLoaded(player: Player): Promise.PromiseAny
 	return p
 end
 
-return MarketplaceService
+return MonetizationSystem

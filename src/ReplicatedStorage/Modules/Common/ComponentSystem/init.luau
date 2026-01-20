@@ -2,9 +2,8 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local ServerScriptService = game:GetService("ServerScriptService")
 
-local SharedService = require(ReplicatedStorage.Modules.Framework.SharedService)
 local Component = require(ReplicatedStorage.Packages.Component)
-local Function = require(ReplicatedStorage.Utils.Function)
+local LuaUtil = require(ReplicatedStorage.Utils.LuaUtil)
 
 local COMPONENTS = {}
 
@@ -12,7 +11,7 @@ local COMPONENTS = {}
 	@class ComponentService
 	ComponentService is a shared-service that manages components. Components are classes that are used to create entities.
 ]=]
-local service = {}
+local system = {}
 
 local function getLocalComponents()
 	return RunService:IsServer() and ServerScriptService.Components or ReplicatedStorage.Components
@@ -25,7 +24,7 @@ local function loadComponents(components: { [string]: Component.Component }, mod
 				warn(`Duplicate component name '{module.Name}'!`)
 				continue
 			end
-			local success, component = xpcall(Function.noYield, function(err)
+			local success, component = xpcall(LuaUtil.noYield, function(err)
 				warn(`Failed to load component '{module.Name}': {debug.traceback(coroutine.running(), err)}`)
 				return err
 			end, require, module)
@@ -38,14 +37,14 @@ local function loadComponents(components: { [string]: Component.Component }, mod
 	end
 end
 
-function service:OnStart(): ()
+function system.init(): ()
 	local comps = getLocalComponents()
 	loadComponents(COMPONENTS, comps:GetChildren())
-	service.Started = true
+	system.Started = true
 end
 
-function service:Get(componentName: string): Component.Component?
-	if not service.Started then
+function system:Get(componentName: string): Component.Component?
+	if not system.Started then
 		error("ComponentService has not been started!")
 		return
 	end
@@ -56,4 +55,4 @@ function service:Get(componentName: string): Component.Component?
 	return COMPONENTS[componentName]
 end
 
-return SharedService:new("ComponentService", service)
+return system

@@ -54,7 +54,7 @@ do
 		end
 		return ...
 	end
-	function module.errorOnYield(fn: (...any) -> ...any, ...: any): ...any
+	function module.noYield(fn: (...any) -> ...any, ...: any): ...any
 		local thread = coroutine.create(function(...)
 			return xpcall(fn, debug.traceback, ...)
 		end)
