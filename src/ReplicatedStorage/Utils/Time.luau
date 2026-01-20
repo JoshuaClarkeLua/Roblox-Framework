@@ -1,8 +1,3 @@
-local Players = game:GetService("Players")
-local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local RunService = game:GetService("RunService")
-local Signal = require(ReplicatedStorage.Packages.Signal)
-
 --[=[ 
 	@class TimeUtil
 	@tag Util
@@ -10,35 +5,23 @@ local Signal = require(ReplicatedStorage.Packages.Signal)
 	Contains time related utility functions.
 ]=]
 local Util = {}
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+local Signal = require(ReplicatedStorage.Packages.Signal)
+
+local SECONDS = {
+	HOUR = 3600,
+	DAY = 86400,
+	WEEK = 604800,
+}
+
 local OnDayChanged = Signal.new()
 
---[=[
-	@within TimeUtil
-
-	Returns the current unix timestamp.
-	Not synced between servers and clients.
-
-	@return number -- The unix timestamp
-]=]
-function Util.time()
-	return time()
-end
-
---[=[
-	@function syncTime
-	@within TimeUtil
-
-	Returns the current unix timestamp.
-	Synced between servers and clients.
-
-	@return number -- The unix timestamp
-]=]
-function Util.syncTime()
-	return workspace:GetServerTimeNow()
-end
 
 function Util.getPingAdjustedTime()
-	local t = Util.syncTime()
+	local t = workspace:GetServerTimeNow()
 	if RunService:IsClient() then
 		t += Players.LocalPlayer:GetNetworkPing()
 	end
@@ -56,8 +39,8 @@ end
 	@return number -- The week number
 ]=]
 function Util.getWeek(t: number?)
-	t = t or Util.syncTime()
-	return math.floor((t - Util.SECONDS.DAY * 3) / Util.SECONDS.WEEK) + 1
+	t = t or workspace:GetServerTimeNow()
+	return math.floor((t - SECONDS.DAY * 3) / SECONDS.WEEK) + 1
 end
 
 --[=[
@@ -71,8 +54,8 @@ end
 	@return number -- The day number
 ]=]
 function Util.getDay(t: number?)
-	t = t or Util.syncTime()
-	return math.floor(t / Util.SECONDS.DAY)
+	t = t or workspace:GetServerTimeNow()
+	return math.floor(t / SECONDS.DAY)
 end
 
 --[=[
@@ -87,7 +70,7 @@ end
 ]=]
 function Util.getDayStart(day: number?)
 	day = day or Util.getDay()
-	return day * Util.SECONDS.DAY
+	return day * SECONDS.DAY
 end
 
 --[=[
@@ -102,7 +85,7 @@ end
 ]=]
 function Util.getWeekStart(week: number?)
 	week = week or Util.getWeek()
-	return (week :: number - 1) * Util.SECONDS.WEEK + Util.SECONDS.DAY * 3
+	return (week :: number - 1) * SECONDS.WEEK + SECONDS.DAY * 3
 end
 
 --[=[
@@ -116,9 +99,9 @@ end
 	@return number -- The day number
 ]=]
 function Util.getWeekDay(t: number?)
-	t = t or Util.syncTime()
+	t = t or workspace:GetServerTimeNow()
 	t -= Util.getWeekStart(Util.getWeek(t))
-	return math.floor(t / Util.SECONDS.DAY)
+	return math.floor(t / SECONDS.DAY)
 end
 
 --[=[
@@ -132,7 +115,7 @@ end
 	@return number -- The unix timestamp
 ]=]
 function Util.getWeekDayStart(weekDay: number, t: number?)
-	return Util.getWeekStart(t) + Util.SECONDS.DAY * weekDay
+	return Util.getWeekStart(t) + SECONDS.DAY * weekDay
 end
 
 --[=[
@@ -150,7 +133,7 @@ end
 	@return number -- The interval number
 ]=]
 function Util.getWeekInterval(interval: number, t: number?)
-	t = t or time
+	t = t or time()
 	t -= Util.getWeekStart(Util.getWeek(t))
 	return math.floor(t :: number / interval)
 end
@@ -223,10 +206,9 @@ end
 
 
 do
-	local lastT = Util.syncTime()
+	local lastT = workspace:GetServerTimeNow()
 	local function onUpdate(): ()
-		local t = Util.syncTime()
-		local dt = t - lastT
+		local t = workspace:GetServerTimeNow()
 
 		-- Check if day changed
 		local lastDay = Util.getDay(lastT)
@@ -240,10 +222,6 @@ do
 	RunService.Heartbeat:Connect(onUpdate)
 end
 
-Util.SECONDS = {
-	HOUR = 3600,
-	DAY = 86400,
-	WEEK = 604800,
-}
+Util.SECONDS = SECONDS
 Util.OnDayChanged = OnDayChanged
 return Util

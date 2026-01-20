@@ -1,13 +1,13 @@
 --[=[
-	@class ProjectileUtil
+	@class ProjectileFormulas
 	
-	Provides utility functions for calculating projectile motion.
+	Provides common projectile formula functions.
 ]=]
 local module = {}
 
 --[=[
 	@function GetPositionAtTime
-	@within ProjectileUtil
+	@within ProjectileFormulas
 
 	Calculates the position of a projectile at a given time.
 
@@ -30,7 +30,7 @@ end
 
 --[=[
 	@function GetVelocityAtTime
-	@within ProjectileUtil
+	@within ProjectileFormulas
 
 	Calculates the velocity of a projectile at a given time.
 
@@ -45,7 +45,7 @@ end
 
 --[=[
 	@function calculateImpulse
-	@within ProjectileUtil
+	@within ProjectileFormulas
 
 	Calculates the impulse required to move a part from a starting position to a target position.
 

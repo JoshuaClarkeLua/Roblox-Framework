@@ -1,7 +1,7 @@
 
 --[=[
-	@class RNGUtil
-	Contains utility functions for RNG calculations.
+	@class GachaFormulas
+	Contains common gacha formula functions.
 ]=]
 local module = {}
 
@@ -15,7 +15,7 @@ end
 
 --[=[
 	@function getPityChance
-	@within RNGUtil
+	@within GachaFormulas
 
 	Returns the adjusted chance of an item being dropped based on the number of tries and soft/hard pity.
 
@@ -40,6 +40,41 @@ function module.getPityChance(chance: number, try: number, softPityStart: number
 	local pityTries = _hardPity - _softPityStart
 	local diffChance = 1 - chance
 	return chance + (diffChance / pityTries) * (try - _softPityStart)
+end
+
+--[[
+	@function getIntervalChance
+	@within GachaFormulas
+
+	Returns the chance of an event happening in a given interval, given the probability of it happening over a given totalTime.
+
+	@param totalTime -- The time in which the event can happen p% of the time
+	@param interval -- The interval on which the event can happen
+	@param p -- The probability of the event happening over the totalTime
+	@return number -- The probability (p) of the event happening at any interval within the totalTime
+]]
+function module.getIntervalChance(totalTime: number, interval: number, p: number): number
+	return 1 - (1 - p)^(interval/totalTime)
+end
+
+--[=[
+	@function getNormalWeights
+	@within GachaFormulas
+
+	Returns the normalized weights given a list of weights.
+
+	@param weights { [any]: number } -- The list of weights.
+	@return { [any]: number } -- The normalized weights.
+]=]
+function module.getNormalWeights(weights: { [any]: number }): { [any]: number }
+	local total = 0
+	for _, weight in pairs(weights) do
+		total += weight
+	end
+	for key, weight in pairs(weights) do
+		weights[key] = weight / total
+	end
+	return weights
 end
 
 return module

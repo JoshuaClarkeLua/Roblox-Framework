@@ -1,6 +1,6 @@
 {
     "name": "Framework",
-    "servePlaceIds": [],
+    "servePlaceIds": [125465989428281],
     "tree": {
       "$className": "DataModel",
   
@@ -13,6 +13,10 @@
         "Modules": {
           "$className": "Folder",
           "$path": "src/ReplicatedStorage/Modules"
+        },
+        "Interface": {
+          "$className": "Folder",
+          "$path": "src/ReplicatedStorage/Interface"
         },
         "Controllers": {
           "$className": "Folder",

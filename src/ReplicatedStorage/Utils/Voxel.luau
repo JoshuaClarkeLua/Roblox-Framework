@@ -41,45 +41,6 @@ local CELL_SIZE = Vector3.one * RESOLUTION
 ]=]
 local module = {}
 
-local function isVoxelFullyInBox(voxelCenter: Vector3, voxelSize: Vector3, boxCenter: Vector3, boxSize: Vector3): boolean
-    -- Calculate min and max corners of the voxel
-    local voxelHalfSize = voxelSize / 2
-    local voxelMin = voxelCenter - voxelHalfSize
-    local voxelMax = voxelCenter + voxelHalfSize
-
-    -- Calculate min and max corners of the box
-    local boxHalfSize = boxSize / 2
-    local boxMin = boxCenter - boxHalfSize
-    local boxMax = boxCenter + boxHalfSize
-
-    -- Check if voxel is fully inside: voxelMin >= boxMin and voxelMax <= boxMax for all axes
-    local fullyInsideX = voxelMin.X >= boxMin.X and voxelMax.X <= boxMax.X
-    local fullyInsideY = voxelMin.Y >= boxMin.Y and voxelMax.Y <= boxMax.Y
-    local fullyInsideZ = voxelMin.Z >= boxMin.Z and voxelMax.Z <= boxMax.Z
-
-    return fullyInsideX and fullyInsideY and fullyInsideZ
-end
-
-local function isVoxelPartiallyInBox(voxelCenter: Vector3, voxelSize: Vector3, boxCenter: Vector3, boxSize: Vector3): boolean
-    -- Calculate min and max corners of the voxel
-    local voxelHalfSize = voxelSize / 2
-    local voxelMin = voxelCenter - voxelHalfSize
-    local voxelMax = voxelCenter + voxelHalfSize
-
-    -- Calculate min and max corners of the box
-    local boxHalfSize = boxSize / 2
-    local boxMin = boxCenter - boxHalfSize
-    local boxMax = boxCenter + boxHalfSize
-
-    -- Check for intersection: two AABBs intersect if they overlap in all three axes (X, Y, Z)
-    local intersectsX = voxelMin.X <= boxMax.X and voxelMax.X >= boxMin.X
-    local intersectsY = voxelMin.Y <= boxMax.Y and voxelMax.Y >= boxMin.Y
-    local intersectsZ = voxelMin.Z <= boxMax.Z and voxelMax.Z >= boxMin.Z
-
-    -- Return true if the boxes intersect (partial or full overlap)
-    return intersectsX and intersectsY and intersectsZ
-end
-
 local function getVoxelPercentageInBox(voxelCenter: Vector3, voxelSize: Vector3, boxCenter: Vector3, boxSize: Vector3): number
     -- Calculate min and max corners of the voxel
     local voxelHalfSize = voxelSize / 2

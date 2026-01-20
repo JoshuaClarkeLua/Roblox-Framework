@@ -1,11 +1,12 @@
-local Util = {}
+local module = {}
+
 
 local RATE_LIMIT = 490 -- requests / min
 local REQUEST_WAIT = 60 / RATE_LIMIT
 
 local requests = 0
 
-function Util.queueAsync(func: (...any) -> ...any, ...: any)
+function module.queueRequestAsync(func: (...any) -> ...any, ...: any)
 	requests += 1
 	task.wait(requests * REQUEST_WAIT)
 	local vals = table.pack(pcall(function(...: any)
@@ -15,7 +16,7 @@ function Util.queueAsync(func: (...any) -> ...any, ...: any)
 	return table.unpack(vals)
 end
 
-function Util.queue(callback: (...any) -> (), errorHandler: (err: any) -> (), func: (...any) -> ...any, ...: any)
+function module.queueRequest(callback: (...any) -> (), errorHandler: (err: any) -> (), func: (...any) -> ...any, ...: any)
 	requests += 1
 	task.delay(requests * REQUEST_WAIT, function(...: any)
 		xpcall(function(...)
@@ -29,4 +30,4 @@ function Util.queue(callback: (...any) -> (), errorHandler: (err: any) -> (), fu
 	end, ...)
 end
 
-return Util
+return module
