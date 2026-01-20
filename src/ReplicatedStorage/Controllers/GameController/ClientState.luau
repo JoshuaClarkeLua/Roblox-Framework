@@ -10,7 +10,7 @@ local Table = require(ReplicatedStorage.Packages.Table)
 
 local scope = Fusion.scoped(Fusion)
 local state = {}
-state.scope = scope
+state.Scope = scope
 --[[ CORE ]]
 -- saved
 state.OwnedDeveloperProducts = scope:Value({}) :: FusionUtil.Value<{ [number]: number }>

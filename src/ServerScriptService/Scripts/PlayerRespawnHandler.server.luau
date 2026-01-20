@@ -1,5 +1,9 @@
 local Players = game:GetService("Players")
 
+if Players.CharacterAutoLoads == true then
+	return
+end
+
 local function onPlayerAdded(player: Player): ()
 	local respawnThread: thread?
 
@@ -10,7 +14,7 @@ local function onPlayerAdded(player: Player): ()
 			return
 		end
 		
-		player:LoadCharacter()
+		player:LoadCharacterAsync()
 		local char = player.Character
 		if not char then return end
 		char.Parent = workspace.Characters

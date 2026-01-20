@@ -1,14 +1,13 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local ServerScriptService = game:GetService("ServerScriptService")
+local SessionService = game:GetService("SessionService")
 local Remotes = ReplicatedStorage.Remotes.Core
-local SessionService = require(ServerScriptService.Services.Core.SessionService)
+local MarketplaceSystem = require(ReplicatedStorage.Modules.Common.MarketplaceSystem)
 local Gamepass = require(ReplicatedStorage.Modules.Configs.Monetization.Gamepass)
 local GamepassConfig = require(ReplicatedStorage.Modules.Configs.Monetization.GamepassConfig)
 local Product = require(ReplicatedStorage.Modules.Configs.Monetization.Product)
 local ProductConfig = require(ReplicatedStorage.Modules.Configs.Monetization.ProductConfig)
-local MarketplaceService = require(ReplicatedStorage.SharedServices.Core.MarketplaceService)
 
-local function receiptValidator(player: Player, receipt: MarketplaceService.Receipt): boolean
+local function receiptValidator(player: Player, receipt: MarketplaceSystem.Receipt): boolean
 	return SessionService:WaitForLoad(player) ~= nil
 end
 
@@ -44,7 +43,7 @@ local function init()
 	local function addProducts(products): ()
 		for _, id in pairs(products) do
 			if typeof(id) == "number" then
-				MarketplaceService:AddProduct(id)
+				MarketplaceSystem:AddProduct(id)
 			else
 				addProducts(id)
 			end
@@ -53,7 +52,7 @@ local function init()
 	local function addGamepasses(gamepasses): ()
 		for _, id in pairs(Gamepass) do
 			if typeof(id) == "number" then
-				MarketplaceService:AddGamepass(id)
+				MarketplaceSystem:AddGamepass(id)
 			else
 				addGamepasses(id)
 			end
@@ -61,16 +60,16 @@ local function init()
 	end
 
 	-- Set handlers
-	MarketplaceService:SetProductPurchaseHandler(productPurchaseHandler)
-	MarketplaceService:SetReceiptValidator(receiptValidator)
-	MarketplaceService:SetGamepassPurchaseHandler(gamepassPurchaseHandler)
+	MarketplaceSystem:SetProductPurchaseHandler(productPurchaseHandler)
+	MarketplaceSystem:SetReceiptValidator(receiptValidator)
+	MarketplaceSystem:SetGamepassPurchaseHandler(gamepassPurchaseHandler)
 	-- Add products and gamepasses
 	addProducts(Product)
 	addGamepasses(Gamepass)
 	-- Add load task to SessionService
 	SessionService:OnLoading(function(player: Player)
 		-- wait for player marketplace data to load
-		MarketplaceService:OnPlayerLoaded(player):await()
+		MarketplaceSystem:OnPlayerLoaded(player):await()
 	end)
 end
 

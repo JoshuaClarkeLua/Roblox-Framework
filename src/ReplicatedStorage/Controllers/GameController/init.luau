@@ -6,11 +6,11 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local SoundService = game:GetService("SoundService")
 
 -- Imports
-local Controller = require(ReplicatedStorage.Modules.Framework.Controller)
+local Controller = require(ReplicatedStorage.Modules.Common.Framework.Controller)
 local Fusion = require(ReplicatedStorage.Packages.Fusion)
-local SessionController = require(ReplicatedStorage.Controllers.Core.SessionController)
 local ClientState = require(ReplicatedStorage.Controllers.GameController.ClientState)
-local loadState = require(ReplicatedStorage.Controllers.GameController.loadState)
+local loadClientState = require(ReplicatedStorage.Controllers.GameController.loadClientState)
+local SessionController = require(ReplicatedStorage.Controllers.SessionController)
 
 local function updateSettings(): ()
 	local function setVolume(group: SoundGroup, val: boolean): ()
@@ -34,7 +34,7 @@ local function onSessionReceived(player: Player, session: SessionController.Sess
 		return
 	end
 
-	loadState(session)
+	loadClientState(session)
 	updateSettings()
 end
 

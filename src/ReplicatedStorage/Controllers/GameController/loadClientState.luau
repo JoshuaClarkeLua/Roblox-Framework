@@ -15,7 +15,7 @@ local observeProperty = require(ReplicatedStorage.Utils.Function.observeProperty
 
 local player = Players.LocalPlayer
 local session: SessionController.Session
-local state, scope = ClientState, ClientState.scope
+local state, scope = ClientState, ClientState.Scope
 
 local function loadCore(): ()
 	local player = Players.LocalPlayer
