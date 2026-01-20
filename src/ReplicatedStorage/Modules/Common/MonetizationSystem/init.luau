@@ -8,9 +8,9 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
+local LuaUtil = require(ReplicatedStorage.Utils.LuaUtil)
 local Promise = require(ReplicatedStorage.Packages.Promise)
 local Signal = require(ReplicatedStorage.Packages.Signal)
-local LuaUtil = require(ReplicatedStorage.Utils.LuaUtil)
 
 export type Receipt = {
 	PurchaseId: number,
@@ -80,7 +80,6 @@ export type ProductPurchaseHandler = (
 	receipt: Receipt
 ) -> Enum.ProductPurchaseDecision
 export type GamepassPurchaseHandler = (player: Player, gamepassId: number) -> ()
-export type ProductPurchaseFinishedHandler = (player: Player, productId: number, purchased: boolean) -> ()
 export type SubscriptionChangeHandler = (player: Player, subscriptionId: string, status: SubscriptionStatus) -> ()
 export type MembershipChangeHandler = (player: Player, membershipType: Enum.MembershipType) -> ()
 export type ReceiptValidator = (player: Player, receipt: Receipt) -> boolean
@@ -90,12 +89,8 @@ local PURCHASE_PROMPT_HANDLER: PurchasePromptHandler?
 local SUBSCRIPTION_PROMPT_HANDLER: SubscriptionPromptHandler?
 local PREMIUM_PROMPT_HANDLER: ((player: Player) -> ())?
 local PROD_PURCHASE_HANDLER: ProductPurchaseHandler?
-local PROD_PROMPT_FINISHED_HANDLER: ProductPurchaseFinishedHandler?
-local PASS_PURCHASE_HANDLER: GamepassPurchaseHandler?
 local SUBSCRIPTION_CHANGE_HANDLER: SubscriptionChangeHandler?
 local MEMBERSHIP_CHANGE_HANDLER: MembershipChangeHandler?
-local PROMPT_STARTED_HANDLER: ((player: Player) -> ())?
-local PROMPT_FINISHED_HANDLER: ((player: Player) -> ())?
 
 local PASS_INFO: { [number]: ProductInfo | Promise.TypedPromise<ProductInfo> } = {}
 local PROD_INFO: { [number]: ProductInfo | Promise.TypedPromise<ProductInfo> } = {}
@@ -106,10 +101,28 @@ local SUBSCRIPTION_LIST: { string } = {}
 local LOAD_PROMISES: { [Player]: Promise.Promise } = {}
 local PLAYER_PASS_DATA: { [Player]: { [number]: boolean } } = {}
 local STARTED = false
+local PRODUCT_PURCHASE_HANDLERS = {}
 
 local onPlayerLoaded = Signal.new()
 local cancelPlayerLoad = Signal.new()
 local onInfoLoaded = Signal.new()
+
+--[=[
+	Fires on the client when a product is purchased.
+]=]
+local onPurchased = Signal.new() :: Signal.Signal<Player, number, Enum.InfoType>
+--[=[
+	Fires on the client when a purchase prompt is started.
+]=]
+local onPurchasePromptStarted = Signal.new() :: Signal.Signal<Player>
+--[=[
+	Fires on the client when a purchase prompt is finished.
+]=]
+local onPurchasePromptFinished = Signal.new() :: Signal.Signal<Player>
+--[=[
+	Fires on the server when a product purchase is processed successfully.
+]=]
+local onProductPurchaseProcessed = Signal.new() :: Signal.Signal<Player, number>
 
 local function waitForInfoLoaded(): ()
 	local promises = {}
@@ -132,12 +145,7 @@ local function waitForInfoLoaded(): ()
 end
 
 local function ownsGamepass(player: Player, gamepassId: number): Promise.TypedPromise<boolean>
-	return Promise.try(
-		MarketplaceService.UserOwnsGamePassAsync,
-		MarketplaceService,
-		player.UserId,
-		gamepassId
-	)
+	return Promise.try(MarketplaceService.UserOwnsGamePassAsync, MarketplaceService, player.UserId, gamepassId)
 		:catch(warn)
 end
 
@@ -154,23 +162,11 @@ local function loadGamepassData(player: Player): Promise.TypedPromise<{ [number]
 end
 
 local function firePromptStartedHandler(player: Player): ()
-	if not PROMPT_STARTED_HANDLER then
-		return
-	end
-	local success, res = pcall(LuaUtil.noYield, PROMPT_STARTED_HANDLER, player)
-	if not success then
-		warn(`Purchase prompt started handler failed:\n{res}`)
-	end
+	onPurchasePromptStarted:Fire(player)
 end
 
 local function firePromptFinishedHandler(player: Player): ()
-	if not PROMPT_FINISHED_HANDLER then
-		return
-	end
-	local success, res = pcall(LuaUtil.noYield, PROMPT_FINISHED_HANDLER, player)
-	if not success then
-		warn(`Purchase prompt finished handler failed:\n{res}`)
-	end
+	onPurchasePromptFinished:Fire(player)
 end
 
 local function firePurchasePromptHandler(player: Player, productId: number, productType: Enum.InfoType): ()
@@ -181,16 +177,6 @@ local function firePurchasePromptHandler(player: Player, productId: number, prod
 	local success, res = pcall(LuaUtil.noYield, PURCHASE_PROMPT_HANDLER, player, productId, productType)
 	if not success then
 		warn(`Product purchase prompt handler for '{productId}' failed:\n{res}`)
-	end
-end
-
-local function fireProductPurchaseFinishedHandler(player: Player, productId: number, purchased: boolean): ()
-	if not PROD_PROMPT_FINISHED_HANDLER then
-		return
-	end
-	local success, res = pcall(LuaUtil.noYield, PROD_PROMPT_FINISHED_HANDLER, player, productId, purchased)
-	if not success then
-		warn(`Product purchase prompt finished handler for '{productId}' failed:\n{res}`)
 	end
 end
 
@@ -238,18 +224,6 @@ local function fireProductPurchaseHandler(
 	return res
 end
 
-local function fireGamepassPurchaseHandler(player: Player, gamepassId: number): ()
-	local handler = PASS_PURCHASE_HANDLER
-	if not handler then
-		warn(`Purchase processing failed: Gamepass purchase success handler was not set`)
-		return
-	end
-	local success, res = pcall(LuaUtil.noYield, handler, player, gamepassId)
-	if not success then
-		warn(`Gamepass purchase success handler failed for '{gamepassId}':\n{res}`)
-	end
-end
-
 local function fireSubscriptionChangeHandler(player: Player, subscriptionId: string, status: SubscriptionStatus): ()
 	if not SUBSCRIPTION_CHANGE_HANDLER then
 		return
@@ -274,9 +248,13 @@ local function onProductPurchased(player: Player, productId: number, receipt: Re
 	return fireProductPurchaseHandler(player, productId, receipt)
 end
 
-local function onPromptProductPurchaseFinished(player: Player, productId: number, purchased: boolean): ()
-	if purchased == true and PROD_PROMPT_FINISHED_HANDLER then
-		fireProductPurchaseFinishedHandler(player, productId, purchased)
+local function onPromptProductPurchaseFinished(userId: number, productId: number, purchased: boolean): ()
+	local player = Players:GetPlayerByUserId(userId)
+	if not player then
+		return
+	end
+	if purchased == true then
+		onPurchased:Fire(player, productId, Enum.InfoType.Product)
 	end
 	firePromptFinishedHandler(player)
 end
@@ -312,13 +290,17 @@ local function onProcessReceipt(receipt: Receipt)
 end
 
 local function onPromptGamePassPurchaseFinished(player: Player, gamepassId: number, purchased: boolean): ()
+	local owns = purchased
+	if RunService:IsServer() then
+		owns = ownsGamepass(player, gamepassId):expect()
+	end
 	local cache = PLAYER_PASS_DATA[player]
 	if not player.Parent or not cache then
 		return
 	end
-	if purchased == true then
-		cache[gamepassId] = true
-		fireGamepassPurchaseHandler(player, gamepassId)
+	if owns then
+		cache[gamepassId] = owns
+		onPurchased:Fire(player, gamepassId, Enum.InfoType.GamePass)
 	end
 	firePromptFinishedHandler(player)
 end
@@ -380,8 +362,8 @@ function MonetizationSystem.init(): ()
 	Players.PlayerMembershipChanged:Connect(onPlayerMembershipChanged)
 	MarketplaceService.PromptGamePassPurchaseFinished:Connect(onPromptGamePassPurchaseFinished)
 	MarketplaceService.PromptProductPurchaseFinished:Connect(onPromptProductPurchaseFinished)
-	MarketplaceService.PromptSubscriptionPurchaseFinished:Connect(firePromptFinishedHandler)
-	MarketplaceService.PromptPremiumPurchaseFinished:Connect(firePromptFinishedHandler)
+	-- MarketplaceService.PromptSubscriptionPurchaseFinished:Connect(firePromptFinishedHandler)
+	-- MarketplaceService.PromptPremiumPurchaseFinished:Connect(firePromptFinishedHandler)
 
 	if RunService:IsServer() then
 		if not RECEIPT_VALIDATOR then
@@ -476,46 +458,8 @@ function MonetizationSystem:SetReceiptValidator(validator: ReceiptValidator): ()
 	if RECEIPT_VALIDATOR ~= nil then
 		error("Receipt Validator was already set")
 	end
-	assertNotStarted(
-		"MonetizationSystem:SetReceiptValidator() cannot be called after MonetizationSystem has started"
-	)
+	assertNotStarted("MonetizationSystem:SetReceiptValidator() cannot be called after MonetizationSystem has started")
 	RECEIPT_VALIDATOR = validator
-end
-
---[=[
-	@method SetPromptStartedHandler
-	@within MonetizationSystem
-
-	Used to set a listener for when a purchase prompt is started.
-
-	@param listener (player: Player) -> () -- Called when a purchase prompt is started
-]=]
-function MonetizationSystem:SetPromptStartedHandler(handler: (player: Player) -> ()): ()
-	if PROMPT_STARTED_HANDLER ~= nil then
-		error("PromptStartedHandler was already set")
-	end
-	assertNotStarted(
-		"MonetizationSystem:SetPromptStartedHandler() cannot be called after MonetizationSystem has started"
-	)
-	PROMPT_STARTED_HANDLER = handler
-end
-
---[=[
-	@method SetPromptFinishedHandler
-	@within MonetizationSystem
-
-	Used to set a listener for when a purchase prompt is finished.
-
-	@param listener (player: Player) -> () -- Called when a purchase prompt is finished
-]=]
-function MonetizationSystem:SetPromptFinishedHandler(handler: (player: Player) -> ()): ()
-	if PROMPT_FINISHED_HANDLER ~= nil then
-		error("PromptFinishedHandler was already set")
-	end
-	assertNotStarted(
-		"MonetizationSystem:SetPromptFinishedHandler() cannot be called after MonetizationSystem has started"
-	)
-	PROMPT_FINISHED_HANDLER = handler
 end
 
 --[=[
@@ -571,55 +515,6 @@ function MonetizationSystem:SetPremiumPromptHandler(handler: (player: Player) ->
 		"MonetizationSystem:SetPremiumPromptHandler() cannot be called after MonetizationSystem has started"
 	)
 	PREMIUM_PROMPT_HANDLER = handler
-end
-
---[=[
-	@method SetProductPurchaseHandler
-	@within MonetizationSystem
-
-	Used to set a listener for when a product is purchased.
-
-	@param listener (player: Player, productId: number) -> Enum.ProductPurchaseDecision -- Called when a product is purchased
-]=]
-function MonetizationSystem:SetProductPurchaseHandler(handler: ProductPurchaseHandler): ()
-	if RunService:IsClient() then
-		error("SetProductPurchaseHandler() can only be called on the server")
-	end
-	if PROD_PURCHASE_HANDLER ~= nil then
-		error("ProductPurchaseHandler was already set")
-	end
-	assertNotStarted(
-		"MonetizationSystem:SetProductPurchaseHandler() cannot be called after MonetizationSystem has started"
-	)
-	PROD_PURCHASE_HANDLER = handler
-end
-
-function MonetizationSystem:SetProductPurchaseFinishedHandler(handler: ProductPurchaseFinishedHandler): ()
-	if RunService:IsServer() then
-		error("SetProductPurchaseFinishedHandler() can only be called on the client")
-	end
-	assertNotStarted(
-		"MonetizationSystem:SetProductPurchaseFinishedHandler() cannot be called after MonetizationSystem has started"
-	)
-	PROD_PROMPT_FINISHED_HANDLER = handler
-end
-
---[=[
-	@method SetGamepassPurchaseHandler
-	@within MonetizationSystem
-
-	Used to set a listener for when a gamepass is purchased.
-
-	@param listener (player: Player, gamepassId: number) -> () -- Called when a gamepass is purchased
-]=]
-function MonetizationSystem:SetGamepassPurchaseHandler(handler: GamepassPurchaseHandler): ()
-	if PASS_PURCHASE_HANDLER ~= nil then
-		error("GamepassPurchaseHandler was already set")
-	end
-	assertNotStarted(
-		"MonetizationSystem:SetGamepassPurchaseHandler() cannot be called after MonetizationSystem has started"
-	)
-	PASS_PURCHASE_HANDLER = handler
 end
 
 --[=[
@@ -769,4 +664,35 @@ function MonetizationSystem:OnPlayerLoaded(player: Player): Promise.Promise
 	return p
 end
 
+function MonetizationSystem:AddProductPurchaseHandler(productId: number, handler: ProductPurchaseHandler): ()
+	if RunService:IsClient() then
+		error("AddProductPurchaseHandler() can only be called on the server")
+	end
+	if STARTED then
+		error("AddProductPurchaseHandler() cannot be called after MonetizationSystem has started!")
+	end
+	if PRODUCT_PURCHASE_HANDLERS[productId] ~= nil then
+		error(`Product purchase handler for '{productId}' was already set`)
+	end
+	PRODUCT_PURCHASE_HANDLERS[productId] = handler
+end
+
+PROD_PURCHASE_HANDLER = function(player: Player, productId: number, receipt: Receipt): Enum.ProductPurchaseDecision
+	local handler = PRODUCT_PURCHASE_HANDLERS[productId]
+	if handler then
+		local shouldProcess = handler(player, productId, receipt)
+		if shouldProcess == true then
+			onProductPurchaseProcessed:Fire(player, productId)
+			return Enum.ProductPurchaseDecision.PurchaseGranted
+		end
+	else
+		warn(`Product '{productId}' does not have a purchase handler set`)
+	end
+	return Enum.ProductPurchaseDecision.NotProcessedYet
+end
+
+MonetizationSystem.onPurchased = onPurchased
+MonetizationSystem.onPurchasePromptStarted = onPurchasePromptStarted
+MonetizationSystem.onPurchasePromptFinished = onPurchasePromptFinished
+MonetizationSystem.onProductPurchaseProcessed = onProductPurchaseProcessed
 return MonetizationSystem

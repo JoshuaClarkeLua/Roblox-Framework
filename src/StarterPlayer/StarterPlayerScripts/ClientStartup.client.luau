@@ -8,7 +8,6 @@ local ConfigUtil = require(ReplicatedStorage.Utils.ConfigUtil)
 local Controller = require(ReplicatedStorage.Modules.Framework.Controller)
 local Replica = require(ReplicatedStorage.Packages.Replica)
 local Table = require(ReplicatedStorage.Packages.Table)
-local MonetizationClient = require(script.MonetizationClient)
 
 local function getModules(folder: Folder): { ModuleScript }
 	local modules = {}
@@ -30,7 +29,6 @@ local CONTROLLERS = getModules(ReplicatedStorage.Controllers)
 local START_TIME = os.clock()
 
 local function init(): ()
-	MonetizationClient()
 	local init = Controller:init(SHARED_CONTROLLERS)
 		:andThenCall(Controller.init, Controller, CONTROLLERS)
 	init:await()
