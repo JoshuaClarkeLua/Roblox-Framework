@@ -18,8 +18,8 @@ local RagdollRigging = require(script.Parent.RagdollRigging)
 local RagdollMotors = require(script.Parent.RagdollMotors)
 
 --REMOTES------------------------------------------
-local Remotes = script.Parent.Remotes
-local ApplyImpulseRemote = Remotes.ApplyImpulse
+local Remotes = script.Parent:WaitForChild("Remotes")
+local ApplyImpulseRemote = Remotes:WaitForChild("ApplyImpulse")
 
 --VARIABLES------------------------------------------
 local LocalPlayer = Players.LocalPlayer

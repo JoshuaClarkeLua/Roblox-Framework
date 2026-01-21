@@ -1,5 +1,3 @@
-local ReplicatedStorage = game:GetService("ReplicatedStorage")
-
 local VFX = require(script.Parent)
 
 local function setCFrame(vfx: Attachment | BasePart, cf: CFrame): ()
@@ -10,8 +8,9 @@ local function setCFrame(vfx: Attachment | BasePart, cf: CFrame): ()
 	end
 end
 
-script.Parent.PlayVFX.OnClientEvent:Connect(function(vfx: Attachment | BasePart, target: CFrame | BasePart | Attachment, offset: CFrame?): ()
-	if not vfx then
+VFX.initClientAsync()
+VFX.listenForLocalVFX(function(_vfx: Attachment | BasePart, target: CFrame | BasePart | Attachment, offset: CFrame?): ()
+	if not _vfx then
 		-- error("VFX is nil")
 		return
 	end
@@ -19,7 +18,7 @@ script.Parent.PlayVFX.OnClientEvent:Connect(function(vfx: Attachment | BasePart,
 		-- error("Target is nil")
 		return
 	end
-	local vfx = vfx:Clone()
+	local vfx = _vfx:Clone()
 	if typeof(target) == "CFrame" then
 		setCFrame(vfx, target * (offset or CFrame.identity))
 		vfx.Parent = workspace

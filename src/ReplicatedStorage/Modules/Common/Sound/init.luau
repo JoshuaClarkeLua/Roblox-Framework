@@ -2,11 +2,12 @@ local Sound = {}
 Sound.__index = Sound
 
 -- Services
-local ReplicatedStorage = game:GetService("ReplicatedStorage")
-
+local RunService = game:GetService("RunService")
 local SoundService = game:GetService("SoundService")
 
-local playSoundLocally = require(script.playSoundLocally)
+-- Variables
+local initialized = false
+local playSoundRemote: RemoteEvent
 
 -- Types
 export type SoundProps = {
@@ -21,28 +22,6 @@ export type SoundProps = {
 	Looped: boolean?,
 	SoundGroup: (SoundGroup | string)?,
 }
-
-local function getSoundAttributes(sound: Sound, current: { [string]: any }): { [string]: any }
-	current.TimePosition = current.TimePosition or sound:GetAttribute("StartTime")
-	return current
-end
-
-local function getSoundProperties(sound: Sound, overrides: { [string]: any }): { [string]: any }
-	return {
-		Name = sound.Name,
-		Parent = sound.Parent,
-		SoundId = sound.SoundId,
-		Volume = overrides.Volume or sound.Volume,
-		PlaybackSpeed = overrides.PlaybackSpeed or sound.PlaybackSpeed,
-		RollOffMaxDistance = overrides.RollOffMaxDistance or sound.RollOffMaxDistance,
-		RollOffMinDistance = overrides.RollOffMinDistance or sound.RollOffMinDistance,
-		RollOffMode = overrides.RollOffMode or sound.RollOffMode,
-		TimePosition = overrides.TimePosition or sound.TimePosition,
-		PlaybackRegionsEnabled = overrides.PlaybackRegionsEnabled or sound.PlaybackRegionsEnabled,
-		Looped = overrides.Looped or sound.Looped,
-		SoundGroup = overrides.SoundGroup or sound.SoundGroup,
-	}
-end
 
 local function playSound(sound: Sound, props: (Instance | SoundProps)?): ()
 	local delay = sound:GetAttribute("Delay") or sound:GetAttribute("EmitDelay") or 0
@@ -82,7 +61,31 @@ local function playSound(sound: Sound, props: (Instance | SoundProps)?): ()
 	end)
 end
 
+function Sound.initServer(): ()
+	if initialized then
+		return
+	end
+	initialized = true
+
+	playSoundRemote = Instance.new("RemoteEvent")
+	playSoundRemote.Name = "PlaySound"
+	playSoundRemote.Parent = script
+end
+
+function Sound.initClientAsync(): ()
+	if not RunService:IsClient() then
+		error("initClientAsync() is client-only!")
+	end
+	if initialized then
+		return
+	end
+	initialized = true
+
+	playSoundRemote = script:WaitForChild("PlaySound") :: RemoteEvent
+end
+
 function Sound.new(sound: string | Sound | Instance, props: (SoundProps | SoundGroup)?, parent: Instance?)
+	Sound.init()
 	local _sound
 	local overrides = {}
 	if typeof(props) == "table" then
@@ -145,7 +148,17 @@ function Sound.waitStop(sound: Sound): ()
 end
 
 function Sound.playLocally(player: Player, sound: Sound): ()
-	playSoundLocally(player, sound)
+	playSoundRemote:FireClient(player, sound)
+end
+
+function Sound.listenForLocalSound(listener: (sound: Sound, clone: boolean?) -> ()): ()
+	if RunService:IsServer() then
+		error("listenForLocalSound() is client-only!")
+	end
+	if not initialized then
+		error("Sound module not initialized!")
+	end
+	return playSoundRemote.OnClientEvent:Connect(listener)
 end
 
 function Sound:Play(props: (Instance | SoundProps)?): ()

@@ -16,8 +16,8 @@ local RagdollClient = require(script.RagdollClient)
 local RagdollRigging = require(script.RagdollRigging)
 
 --REMOTES------------------------------------------
-local Remotes = script.Remotes
-local ApplyImpulseRemote = Remotes.ApplyImpulse
+local Remotes: Folder
+local ApplyImpulseRemote: RemoteEvent
 
 --VARIABLES------------------------------------------
 local ActiveRagdolls = {} -- [player] = { EndTime: number, Motors: table }
@@ -26,6 +26,13 @@ local ActiveRagdolls = {} -- [player] = { EndTime: number, Motors: table }
 local Ragdoll = {}
 
 local function initServer(): ()
+	Remotes = Instance.new("Folder")
+	Remotes.Name = "Remotes"
+	ApplyImpulseRemote = Instance.new("RemoteEvent")
+	ApplyImpulseRemote.Name = "ApplyImpulse"
+	ApplyImpulseRemote.Parent = Remotes
+	Remotes.Parent = script
+
 	-- Clean up ActiveRagdolls when player leaves
 	Players.PlayerRemoving:Connect(function(player)
 		ActiveRagdolls[player] = nil

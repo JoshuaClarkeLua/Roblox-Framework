@@ -1,0 +1,6 @@
+{
+	"properties": {
+		"Enabled": true,
+		"RunContext": "Server"
+	}
+}

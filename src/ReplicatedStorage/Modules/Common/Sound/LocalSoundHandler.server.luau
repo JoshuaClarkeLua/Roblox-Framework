@@ -1,6 +1,9 @@
 local SoundService = game:GetService("SoundService")
 
-script.Parent.PlaySound.OnClientEvent:Connect(function(sound: Sound, clone: boolean?)
+local Sound = require(script.Parent)
+
+Sound.initClientAsync()
+Sound.listenForLocalSound(function(sound: Sound, clone: boolean?)
 	if not sound then return end
 	if clone ~= false then
 		sound = sound:Clone()

@@ -38,13 +38,19 @@ export type AbilityConfig = {
 	useMaxHits: number?,
 }
 
--- Variables
+--VARIABLES------------------------------------------
+local initialized = false
+-- Remotes
+local Remotes: Folder
+local useRemote: RemoteEvent
+local hitRemote: RemoteEvent
+local cancelRemote: RemoteEvent
+-- Signals
 local onUse = Signal.new() :: Signal.Signal<Player, Tool, string>
 local onHit = Signal.new() :: Signal.Signal<Player, Tool, string, HitData>
 local onCancel = Signal.new() :: Signal.Signal<Player, Tool, string>
 local onToolAdded = Signal.new() :: Signal.Signal<Player, Tool>
 local onToolRemoved = Signal.new() :: Signal.Signal<Player, Tool>
-local onEvent = Signal.new()
 local sessions = {} :: { [Player]: Session }
 
 local function newSession(player: Player)
@@ -65,13 +71,7 @@ local function checkFilter(player: Player, tool: Tool, filter: (Tool | Filter)?)
 	if
 		RunService:IsClient()
 		and player ~= Players.LocalPlayer
-		and (
-			typeof(filter) ~= "table"
-			or (
-				not filter.clientAllPlayers
-				and not filter.player
-			)
-		)
+		and (typeof(filter) ~= "table" or (not filter.clientAllPlayers and not filter.player))
 	then
 		return false
 	end
@@ -188,12 +188,64 @@ local function onPlayerRemoving(player: Player): ()
 	end
 end
 
+local function fireRemote(remote: RemoteEvent?, ...): ()
+	if RunService:IsServer() then
+		error("fireRemote() is client-only!")
+	end
+	if not remote then
+		return
+	end
+	remote:FireServer(...)
+end
+
 local function init(): ()
 	for _, player in ipairs(Players:GetPlayers()) do
 		task.spawn(onPlayerAdded, player)
 	end
 	Players.PlayerAdded:Connect(onPlayerAdded)
 	Players.PlayerRemoving:Connect(onPlayerRemoving)
+end
+
+function ToolCommon.initServer(): ()
+	if not RunService:IsServer() then
+		error("initServer() is server-only!")
+	end
+	if initialized then
+		return
+	end
+	initialized = true
+
+	Remotes = Instance.new("Folder")
+	Remotes.Name = "Remotes"
+	useRemote, hitRemote, cancelRemote =
+		Instance.new("RemoteEvent"),
+		Instance.new("RemoteEvent"),
+		Instance.new("RemoteEvent")
+	useRemote.Name = "Use"
+	hitRemote.Name = "Hit"
+	cancelRemote.Name = "Cancel"
+	useRemote.Parent = Remotes
+	hitRemote.Parent = Remotes
+	cancelRemote.Parent = Remotes
+	Remotes.Parent = script
+	init()
+end
+
+function ToolCommon.initClientAsync(): ()
+	if not RunService:IsClient() then
+		error("initClientAsync() is client-only!")
+	end
+	if initialized then
+		return
+	end
+	initialized = true
+	
+	Remotes = script:WaitForChild("Remotes")
+	useRemote, hitRemote, cancelRemote =
+		Remotes:WaitForChild("Use") :: RemoteEvent,
+		Remotes:WaitForChild("Hit") :: RemoteEvent,
+		Remotes:WaitForChild("Cancel") :: RemoteEvent
+	init()
 end
 
 --[=[
@@ -451,7 +503,7 @@ function ToolCommon.registerUse(ability: string): boolean
 	local t = workspace:GetServerTimeNow()
 	ToolCommon.setAbilityAttribute(tool, ability, ToolCommon.ATTRIBUTES.LAST_USE, t)
 	ToolCommon.setAbilityAttribute(tool, ability, ToolCommon.ATTRIBUTES.USE_HITS, 0)
-	ToolCommon.Remotes.use:FireServer(ability)
+	fireRemote(useRemote, ability)
 	onUse:Fire(Players.LocalPlayer, tool, ability)
 	return true
 end
@@ -463,7 +515,7 @@ function ToolCommon.cancelUse(player: Player, tool: Tool, ability: string): ()
 	local now = workspace:GetServerTimeNow()
 	ToolCommon.setAbilityAttribute(tool, ability, ToolCommon.ATTRIBUTES.USE_CANCELED, now)
 	if RunService:IsClient() then
-		ToolCommon.Remotes.cancel:FireServer(tool, ability)
+		fireRemote(cancelRemote, tool, ability)
 	end
 	onCancel:Fire(player, tool, ability)
 end
@@ -520,7 +572,7 @@ function ToolCommon.registerHit(ability: string, hitPart: BasePart | RaycastResu
 			Position = hitPart.Position,
 		}
 	end
-	ToolCommon.Remotes.hit:FireServer(ability, hitData)
+	fireRemote(hitRemote, ability, hitData)
 	local tool = ToolCommon.getPlayerEquippedTool(Players.LocalPlayer)
 	onHit:Fire(Players.LocalPlayer, tool, ability, hitData)
 end
@@ -681,7 +733,12 @@ function ToolCommon.setAbilityAttribute(tool: Tool, ability: string, attribute: 
 	ToolCommon.setAbilityConfig(tool, ability, config)
 end
 
-function ToolCommon.observeAbilityAttribute(tool: Tool, ability: string, attribute: string, observer: (value: any) -> ()): RBXScriptConnection
+function ToolCommon.observeAbilityAttribute(
+	tool: Tool,
+	ability: string,
+	attribute: string,
+	observer: (value: any) -> ()
+): RBXScriptConnection
 	local last = ToolCommon.getAbilityAttribute(tool, ability, attribute)
 	task.spawn(observer, last)
 	return tool:GetAttributeChangedSignal(`ability_{ability}`):Connect(function()
@@ -697,6 +754,36 @@ function ToolCommon.hasAbility(tool: Tool, ability: string): boolean
 	return tool:GetAttribute(`ability_{ability}`) ~= nil
 end
 
+function ToolCommon._listenForUseRemote(listener: (player: Player, ability: string) -> ()): ()
+	if RunService:IsClient() then
+		error("ToolCommon._listenForUseRemote() is server only")
+	end
+	if not initialized then
+		error("ToolCommon not initialized!")
+	end
+	return useRemote.OnServerEvent:Connect(listener)
+end
+
+function ToolCommon._listenForHitRemote(listener: (player: Player, ability: string, hitData: HitData) -> ()): ()
+	if RunService:IsClient() then
+		error("ToolCommon._listenForHitRemote() is server only")
+	end
+	if not initialized then
+		error("ToolCommon not initialized!")
+	end
+	return hitRemote.OnServerEvent:Connect(listener)
+end
+
+function ToolCommon._listenForCancelRemote(listener: (player: Player, tool: Tool, ability: string) -> ()): ()
+	if RunService:IsClient() then
+		error("ToolCommon._listenForCancelRemote() is server only")
+	end
+	if not initialized then
+		error("ToolCommon not initialized!")
+	end
+	return cancelRemote.OnServerEvent:Connect(listener)
+end
+
 ToolCommon.ATTRIBUTES = {}
 ToolCommon.ATTRIBUTES.LAST_USE = "lastUse"
 ToolCommon.ATTRIBUTES.LAST_ACTIVATED = "lastActivated"
@@ -710,7 +797,5 @@ ToolCommon.Events = {
 	OnUse = onUse,
 	OnHit = onHit,
 	OnCancel = onCancel,
-	OnEvent = onEvent,
 }
-ToolCommon.Remotes = ReplicatedStorage.Remotes.Tool
-return ToolCommon, init()
+return ToolCommon

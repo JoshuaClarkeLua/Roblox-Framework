@@ -1,4 +1,3 @@
-local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local SHA256 = require(script.Parent.SHA256)
 -- Allowed characters: 26 uppercase + 26 lowercase + 10 digits + "_" = 63 characters.
 local ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_"

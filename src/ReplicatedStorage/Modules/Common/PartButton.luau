@@ -5,7 +5,6 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Signal = require(ReplicatedStorage.Packages.Signal)
 local Trove = require(ReplicatedStorage.Packages.Trove)
-local Util = require(ReplicatedStorage.Utils.Util)
 
 function TouchButton.new(button: BasePart | Model, onPressed: ((char: Model) -> ())?, onReleased: ((char: Model) -> ())?): ()
 	local self = setmetatable({}, TouchButton)
@@ -19,9 +18,12 @@ function TouchButton.new(button: BasePart | Model, onPressed: ((char: Model) -> 
 	if button:IsA("BasePart") then
 		parts = {button}
 	else
-		parts = Util.getDescendantsWithFilter(button, function(inst: Instance)
-			return inst:IsA("BasePart")
-		end)
+		parts = {}
+		for _, inst in ipairs(button:GetDescendants()) do
+			if inst:IsA("BasePart") then
+				table.insert(parts, inst)
+			end
+		end
 	end
 
 	local touching = {}
