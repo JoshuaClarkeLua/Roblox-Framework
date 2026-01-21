@@ -1,2 +1,4 @@
-local RagdollClient = require(script.Parent)
-RagdollClient:Init()
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Ragdoll = require(ReplicatedStorage.Modules.Common.Ragdoll)
+Ragdoll:Init()

@@ -2,7 +2,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local LuaUtil = require(ReplicatedStorage.Utils.LuaUtil)
 
-local GUI_MODULES = ReplicatedStorage.Modules.Gui.Views
+local GUI_MODULES = ReplicatedStorage.Interface.Views
 
 -- Load gui modules
 for _, module in pairs(GUI_MODULES:GetChildren()) do

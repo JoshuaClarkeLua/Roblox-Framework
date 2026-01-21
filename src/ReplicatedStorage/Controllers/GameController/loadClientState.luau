@@ -7,8 +7,8 @@ local UserInputService = game:GetService("UserInputService")
 -- Imports
 local ClientState = require(ReplicatedStorage.Controllers.GameController.ClientState)
 local SessionController = require(ReplicatedStorage.Controllers.SessionController)
-local MarketplaceSystem = require(ReplicatedStorage.Modules.Common.MarketplaceSystem)
-local Gamepass = require(ReplicatedStorage.Modules.Configs.Common.Monetization.Gamepass)
+local MonetizationSystem = require(ReplicatedStorage.Modules.Common.MonetizationSystem)
+local Gamepass = require(ReplicatedStorage.Modules.Common.MonetizationSystem.Config.Gamepass)
 local Fusion = require(ReplicatedStorage.Packages.Fusion)
 local RobloxUtil = require(ReplicatedStorage.Utils.RobloxUtil)
 
@@ -43,7 +43,7 @@ local function loadCore(): ()
 	-- Gamepasses
 	local _passes = {}
 	for _, id in pairs(Gamepass) do
-		_passes[id] = MarketplaceSystem:UserOwnsGamepass(player, id)
+		_passes[id] = MonetizationSystem:UserOwnsGamepass(player, id)
 	end
 	state.OwnedGamepasses:set(_passes)
 

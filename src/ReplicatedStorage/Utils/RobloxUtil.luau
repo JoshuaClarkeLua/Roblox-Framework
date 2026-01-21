@@ -7,7 +7,7 @@ local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
 
 local Assert = require(script.Parent.Assert)
-local LuaUtils = require(script.Parent.LuaUtils)
+local LuaUtils = require(script.Parent.LuaUtil)
 
 export type Controls = {
 	controllers: { { [any]: any } },

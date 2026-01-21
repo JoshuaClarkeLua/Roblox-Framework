@@ -18,8 +18,8 @@ local RagdollRigging = require(script.Parent.RagdollRigging)
 local RagdollMotors = require(script.Parent.RagdollMotors)
 
 --REMOTES------------------------------------------
-local Remotes = script.Parent:WaitForChild("Remotes")
-local ApplyImpulseRemote = Remotes:WaitForChild("ApplyImpulse")
+local Remotes: Folder
+local ApplyImpulseRemote: RemoteEvent
 
 --VARIABLES------------------------------------------
 local LocalPlayer = Players.LocalPlayer
@@ -341,6 +341,9 @@ function RagdollClient:Init()
 	if RunService:IsServer() then
 		error("[RagdollClient] This module should only be required on the client!")
 	end
+
+	Remotes = script.Parent:WaitForChild("Remotes")
+	ApplyImpulseRemote = Remotes:WaitForChild("ApplyImpulse") :: RemoteEvent
 
 	-- Watch all existing players
 	for _, player in Players:GetPlayers() do

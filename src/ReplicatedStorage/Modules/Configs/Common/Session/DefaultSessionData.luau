@@ -1,6 +1,6 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
-local DefaultSaveData = require(ReplicatedStorage.Modules.Configs.Datastore.DefaultSaveData)
+local DefaultSaveData = require(ReplicatedStorage.Modules.Configs.Common.Datastore.DefaultSaveData)
 
 local SessionData = {
 	LastSession = nil :: DefaultSaveData.SessionInfo?,
