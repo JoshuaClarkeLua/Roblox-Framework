@@ -1,6 +1,6 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
-local Function = require(ReplicatedStorage.Utils.Function)
+local LuaUtil = require(ReplicatedStorage.Utils.LuaUtil)
 
 local GUI_MODULES = ReplicatedStorage.Modules.Gui.Views
 
@@ -9,7 +9,7 @@ for _, module in pairs(GUI_MODULES:GetChildren()) do
 	if not module:IsA("ModuleScript") then
 		continue
 	end
-	local success, gui = pcall(Function.noYield, require, module)
+	local success, gui = pcall(LuaUtil.noYield, require, module)
 	if not success and gui then
 		warn(`Gui module failed to load '{module:GetFullName()}': {gui}`)
 	else
@@ -17,7 +17,7 @@ for _, module in pairs(GUI_MODULES:GetChildren()) do
 		if type(init) ~= "function" then
 			warn(`Gui module '{module:GetFullName()}' does not have an init function!`)
 		else
-			local success, err = pcall(Function.noYield, init)
+			local success, err = pcall(LuaUtil.noYield, init)
 			if not success and err then
 				warn(`Gui module error '{module:GetFullName()}': {err}`)
 			end

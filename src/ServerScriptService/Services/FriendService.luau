@@ -1,7 +1,7 @@
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
-local Service = require(ReplicatedStorage.Modules.Framework.Service)
+local Service = require(ReplicatedStorage.Modules.Common.Framework.Service)
 
 local service = {}
 local players = {} :: { [Player]: { [Player]: unknown }}

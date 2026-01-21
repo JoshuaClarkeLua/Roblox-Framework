@@ -1,7 +1,7 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local FrameworkBase = require(script.Parent.FrameworkBase)
 local Promise = require(ReplicatedStorage.Packages.Promise)
-local Function = require(ReplicatedStorage.Utils.Function)
+local LuaUtil = require(ReplicatedStorage.Utils.LuaUtil)
 
 local Controller = FrameworkBase.new("Controller")
 
@@ -10,10 +10,10 @@ local function init(module: ModuleScript): ()
 	if not success then
 		error(`Failed to require controller '{module.Name}': {m}`)
 	end
-	Function.noYield(m._init, m)
+	LuaUtil.noYield(m._init, m)
 end
 
-local function start(module: ModuleScript): Promise.PromiseAny
+local function start(module: ModuleScript): Promise.Promise
 	local success, m = pcall(require, module)
 	if not success then
 		error(`Failed to require controller '{module.Name}': {m}`)

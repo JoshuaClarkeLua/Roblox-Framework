@@ -2,9 +2,8 @@
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Component = require(ReplicatedStorage.Packages.Component)
+local Fusion = require(ReplicatedStorage.Packages.Fusion)
 local Trove = require(ReplicatedStorage.Packages.Trove)
-local FusionUtil = require(ReplicatedStorage.Utils.FusionUtil)
-local ViewportSize = require(ReplicatedStorage.Utils.FusionUtil.Layout.ViewportSize)
 
 -- Variables
 local RESIZE_BIAS = 1
@@ -21,9 +20,21 @@ Comp = Component.new({
 })
 
 function Comp.Construct(self: Comp)
+	local camera = workspace.CurrentCamera
+	if not camera then
+		workspace:GetPropertyChangedSignal("CurrentCamera"):Wait()
+		camera = workspace.CurrentCamera
+		if not camera then
+			error("No camera found")
+		end
+	end
+	
 	local trove = Trove.new()
 	self.Trove = trove
-	local scope = trove:Add(FusionUtil.scoped())
+	local scope = Fusion.scoped(Fusion)
+	trove:Add(function()
+		scope:doCleanup()
+	end)
 	local label = self.Instance
 
 	label:SetAttribute("__DEFAULT_SIZE", label.TextSize)
@@ -33,15 +44,15 @@ function Comp.Construct(self: Comp)
 		if typeof(defaultSize) ~= "number" then
 			error(`Invalid Attribute '__DEFAULT_SIZE': number expected, got '{typeof(defaultSize)}'`)
 		end
-		local cam = workspace.CurrentCamera
+		local cam = camera
 		local vps = cam.ViewportSize
 		--local m = math.sqrt(math.pow(vps.X / DEFAULT_SCREEN_X, RESIZE_BIAS))
 		local m = math.pow(vps.X / DEFAULT_SCREEN_X, RESIZE_BIAS)
 		label.TextSize = defaultSize * m
 	end
 
-	scope:Observer(ViewportSize):onBind(update)
-	label:GetAttributeChangedSignal("__DEFAULT_SIZE"):Connect(update)
+	trove:Add(camera:GetPropertyChangedSignal("ViewportSize"):Connect(update))
+	trove:Add(label:GetAttributeChangedSignal("__DEFAULT_SIZE"):Connect(update))
 end
 
 function Comp.Stop(self: Comp)

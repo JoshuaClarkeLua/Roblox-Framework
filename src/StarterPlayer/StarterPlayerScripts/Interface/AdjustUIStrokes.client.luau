@@ -1,16 +1,15 @@
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local FusionUtil = require(ReplicatedStorage.Interface.Modules.FusionUtil)
 local Fusion = require(ReplicatedStorage.Packages.Fusion)
-local FusionUtil = require(ReplicatedStorage.Utils.FusionUtil)
 
 local NORMAL_SCREEN_X = 1920
 local STROKE_RESIZE_BIAS = 0.5
 local player = Players.LocalPlayer
 local gui = player:WaitForChild("PlayerGui")
-local SCOPE = FusionUtil.scoped()
+local SCOPE = Fusion.scoped(Fusion)
 local _UISTROKE_NORM_BIAS = SCOPE:Value(1)
-local id = coroutine.running()
 
 local function getAdjustedStrokeSize(size: number, use: Fusion.Use?): number
 	return size * FusionUtil.get(_UISTROKE_NORM_BIAS, use)

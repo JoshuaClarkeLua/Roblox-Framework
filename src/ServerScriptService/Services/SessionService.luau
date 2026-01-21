@@ -9,18 +9,17 @@ local Players = game:GetService("Players")
 local PolicyService = game:GetService("PolicyService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
-local ServerScriptService = game:GetService("ServerScriptService")
 
-local DataStoreConfig = require(ServerScriptService.Modules.PlayerData.DataStoreConfig)
-local Service = require(ReplicatedStorage.Modules.Framework.Service)
-local PolicyDefaults = require(ReplicatedStorage.Modules.Configs.Core.Policy.PolicyDefaults)
+local DataStoreConfig = require(ReplicatedStorage.Modules.Configs.Common.Datastore.DataStoreConfig)
+local Service = require(ReplicatedStorage.Modules.Common.Framework.Service)
+local PolicyDefaults = require(ReplicatedStorage.Modules.Configs.Common.Policy.PolicyDefaults)
 local ProfileStore = require(ReplicatedStorage.Packages.ProfileStore)
 local Promise = require(ReplicatedStorage.Packages.Promise)
 local Replica = require(ReplicatedStorage.Packages.Replica)
-local SessionReplica = require(ReplicatedStorage.Modules.Configs.PlayerData.SessionReplica)
+local SessionReplica = require(ReplicatedStorage.Modules.Configs.Common.Session.SessionReplica)
 local Signal = require(ReplicatedStorage.Packages.Signal)
 local Table = require(ReplicatedStorage.Packages.Table)
-local paramAssert = require(ReplicatedStorage.Utils.Util.paramAssert)
+local Assert = require(ReplicatedStorage.Utils.Assert)
 
 type PlayerData = DataStoreConfig.Data
 type Profile = ProfileStore.Profile<PlayerData>
@@ -268,13 +267,13 @@ function service:OnStart(): ()
 end
 
 function service:IsLoaded(player: Player): boolean
-	paramAssert(player, "Player")
+	Assert.param(player, "Player")
 	local session = sessions[player]
 	return session ~= nil and session.Profile:IsActive()
 end
 
 function service:GetSession(player: Player): Session
-	paramAssert(player, "Player")
+	Assert.param(player, "Player")
 	if not service:IsLoaded(player) then
 		error("Tried getting session for player that is not loaded")
 	end
@@ -282,13 +281,13 @@ function service:GetSession(player: Player): Session
 end
 
 function service:GetSessionId(player: Player): string
-	paramAssert(player, "Player")
+	Assert.param(player, "Player")
 	local session = sessions[player]
 	return session.Save.Id
 end
 
 function service:OnLoading(fn: (player: Player, session: Session) -> ()): ()
-	paramAssert(fn, "function")
+	Assert.param(fn, "function")
 	if self.Started then
 		error("SessionService.OnLoading cannot be called after SessionService has started")
 	end
@@ -296,7 +295,7 @@ function service:OnLoading(fn: (player: Player, session: Session) -> ()): ()
 end
 
 function service:OnLoaded(listener: (player: Player, session: Session) -> ()): RBXScriptSignal
-	paramAssert(listener, "function")
+	Assert.param(listener, "function")
 	for player, session in pairs(sessions) do
 		task.spawn(listener, player, session)
 	end
@@ -304,17 +303,17 @@ function service:OnLoaded(listener: (player: Player, session: Session) -> ()): R
 end
 
 function service:OnSaving(listener: (player: Player, session: Session) -> ()): RBXScriptSignal
-	paramAssert(listener, "function")
+	Assert.param(listener, "function")
 	return onSaving:Connect(listener) :: any
 end
 
 function service:OnReleasing(listener: (player: Player, session: Session) -> ()): RBXScriptSignal
-	paramAssert(listener, "function")
+	Assert.param(listener, "function")
 	return onReleasing:Connect(listener) :: any
 end
 
 function service:WaitForLoad(player: Player): Session?
-	paramAssert(player, "Player")
+	Assert.param(player, "Player")
 	if not player:IsDescendantOf(game) then
 		return
 	end
@@ -358,7 +357,7 @@ function service:GetLoadedPlayers(): { Player }
 end
 
 function service:Save(player: Player): ()
-	paramAssert(player, "Player")
+	Assert.param(player, "Player")
 	if not service:IsLoaded(player) then
 		error("Tried saving player that is not loaded")
 	end

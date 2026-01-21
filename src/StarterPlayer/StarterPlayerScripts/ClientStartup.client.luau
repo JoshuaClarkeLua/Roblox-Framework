@@ -1,13 +1,15 @@
 --[[ Author: @JCLDEV (Roblox) - Discord: jcl. ]]
 --
+local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
-local Util = require(ReplicatedStorage.Utils.Util)
-Util.PersistentLoaded():await()
-local ConfigUtil = require(ReplicatedStorage.Utils.ConfigUtil)
-local Controller = require(ReplicatedStorage.Modules.Framework.Controller)
+local player = Players.LocalPlayer
+if workspace.StreamingEnabled == true and player:GetAttribute("PersistentLoaded") ~= true then
+	warn("Waiting for persistent loaded")
+	player:GetAttributeChangedSignal("PersistentLoaded"):Wait()
+end
+local Controller = require(ReplicatedStorage.Modules.Common.Framework.Controller)
 local Replica = require(ReplicatedStorage.Packages.Replica)
-local Table = require(ReplicatedStorage.Packages.Table)
 
 local function getModules(folder: Folder): { ModuleScript }
 	local modules = {}
@@ -23,23 +25,19 @@ local function getModules(folder: Folder): { ModuleScript }
 	return modules
 end
 
-local SHARED_CONTROLLERS = getModules(ReplicatedStorage.SharedServices)
 local CONTROLLERS = getModules(ReplicatedStorage.Controllers)
 
 local START_TIME = os.clock()
 
 local function init(): ()
-	local init = Controller:init(SHARED_CONTROLLERS)
-		:andThenCall(Controller.init, Controller, CONTROLLERS)
-	init:await()
+	Controller:init(CONTROLLERS)
 end
 
 local function start(): ()
 	-- Setup data received listener
 	Replica:OnInitialDataReceived(function()
-		local start = Controller:start(SHARED_CONTROLLERS)
-			:andThenCall(Controller.start, Controller, CONTROLLERS)
-		start:await()		
+		-- Start controllers when initial data is received
+		Controller:start(CONTROLLERS):await()
 	end)
 	
 	-- Request initial data

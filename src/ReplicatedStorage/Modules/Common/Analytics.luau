@@ -5,7 +5,7 @@ local Promise = require(ReplicatedStorage.Packages.Promise)
 local Analytics = {}
 local calls: {
 	[Player]: {
-		promise: Promise.PromiseAny,
+		promise: Promise.Promise,
 		queue: { { string | any } }, -- { { fn: string, ...: any } }
 	},
 } =
@@ -15,7 +15,7 @@ local eventBatches: { [Player]: { [string]: number } } = {}
 local MAX_CALLS_PER_MINUTE = 20
 local CALL_RATE_LIM = 60 / (MAX_CALLS_PER_MINUTE - 5) -- seconds
 
-local function getCalls(player: Player): { Promise.PromiseAny }?
+local function getCalls(player: Player): { Promise.Promise }?
 	return calls[player]
 end
 

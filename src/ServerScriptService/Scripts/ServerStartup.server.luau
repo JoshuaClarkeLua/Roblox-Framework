@@ -4,8 +4,7 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerScriptService = game:GetService("ServerScriptService")
 
-local Controller = require(ReplicatedStorage.Modules.Framework.Controller)
-local Service = require(ReplicatedStorage.Modules.Framework.Service)
+local Service = require(ReplicatedStorage.Modules.Common.Framework.Service)
 
 local function getModules(folder: Folder): { ModuleScript }
 	local modules = {}
@@ -21,19 +20,14 @@ local function getModules(folder: Folder): { ModuleScript }
 	return modules
 end
 
-local SHARED_CONTROLLERS = getModules(ReplicatedStorage.SharedServices)
 local SERVICES = getModules(ServerScriptService.Services)
 
 local function init(): ()
-	local init = Controller:init(SHARED_CONTROLLERS)
-		:andThenCall(Service.init, Service, SERVICES)
-	init:await()
+	Service:init(SERVICES)
 end
 
 local function start(): ()
-	local start = Controller:start(SHARED_CONTROLLERS)
-		:andThenCall(Service.start, Service, SERVICES)
-	start:await()
+	Service:start(SERVICES)
 end
 
 task.wait(1.5) -- Allows other scripts to hook to different events/promises

@@ -1,10 +1,9 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
-local DebugConfig = require(ReplicatedStorage.Modules.Configs.Core.DebugConfig)
-local SaveData = require(ReplicatedStorage.Modules.Configs.PlayerData.SaveData)
-local SaveDataDebug = require(script.Parent.SaveDataDebug)
+local SaveData = require(ReplicatedStorage.Modules.Configs.Common.Datastore.SaveData)
+local SaveDataDebug = require(ReplicatedStorage.Modules.Configs.Common.Datastore.SaveDataDebug)
+local DebugConfig = require(ReplicatedStorage.Modules.Configs.Common.DebugConfig)
 local Replica = require(ReplicatedStorage.Packages.Replica)
-local Table = require(ReplicatedStorage.Packages.Table)
 
 export type Data = SaveData.Data
 export type DataReplica = Replica.Replica<{ UserId: number }, Data>

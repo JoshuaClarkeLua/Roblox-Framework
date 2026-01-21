@@ -2,7 +2,7 @@ local BadgeService = game:GetService("BadgeService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
-local SharedService = require(ReplicatedStorage.Modules.Framework.SharedService)
+local Service = require(ReplicatedStorage.Modules.Common.Framework.Service)
 
 export type BadgeInfo = {
 	Name: string,
@@ -93,4 +93,4 @@ function service:GetInfoAsync(badgeId: number): BadgeInfo?
 	return result
 end
 
-return SharedService:new("BadgeService", service)
+return Service:new("BadgeService", service)

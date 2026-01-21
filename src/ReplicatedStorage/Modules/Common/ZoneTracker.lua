@@ -3,7 +3,7 @@ local PhysicsService = game:GetService("PhysicsService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Signal = require(ReplicatedStorage.Packages.Signal)
-local paramAssert = require(ReplicatedStorage.Utils.Util.paramAssert)
+local Assert = require(ReplicatedStorage.Utils.Assert)
 
 type PlayerData = { [Zone]: { [BasePart]: boolean } }
 export type Zone = number | string
@@ -78,7 +78,7 @@ local function initTrackThread(self: ZoneTracker, updateSpeed: number): ()
 end
 
 function ZoneTracker.new(trackOnJoin: boolean?, updateSpeed: number?): ZoneTracker
-	paramAssert(trackOnJoin, "boolean" , "nil")(updateSpeed, "number", "nil")
+	Assert.param(trackOnJoin, "boolean" , "nil")(updateSpeed, "number", "nil")
 	local self: ZoneTracker
 	local playerAdded, playerRemoving
 	if trackOnJoin == true then
@@ -116,7 +116,7 @@ function ZoneTracker:Destroy(): ()
 end
 
 function ZoneTracker:Add(part: BasePart, zone: Zone?): Zone
-	paramAssert(part, "BasePart")(zone, "nil", "string", "number")
+	Assert.param(part, "BasePart")(zone, "nil", "string", "number")
 	if self._zones[part] then
 		return self._zones[part]
 	end
@@ -128,14 +128,14 @@ function ZoneTracker:Add(part: BasePart, zone: Zone?): Zone
 end
 
 function ZoneTracker:AddAll(parts: { BasePart }, zone: Zone?): ()
-	paramAssert(parts, "table")(zone, "nil", "string", "number")
+	Assert.param(parts, "table")(zone, "nil", "string", "number")
 	for _, part in ipairs(parts) do
 		self:Add(part, zone)
 	end
 end
 
 function ZoneTracker:Remove(part: BasePart): ()
-	paramAssert(part, "BasePart")
+	Assert.param(part, "BasePart")
 	local zone = self._zones[part]
 	if zone then
 		self._zones[part] = nil
@@ -158,14 +158,14 @@ function ZoneTracker:Remove(part: BasePart): ()
 end
 
 function ZoneTracker:RemoveAll(parts: { BasePart }): ()
-	paramAssert(parts, "table")
+	Assert.param(parts, "table")
 	for part in pairs(parts) do
 		ZoneTracker:Remove(part)
 	end
 end
 
 function ZoneTracker:RemoveZone(zone: Zone): ()
-	paramAssert(zone, "string", "number")
+	Assert.param(zone, "string", "number")
 	for part, _zone in pairs(self._zones) do
 		if _zone == zone then
 			self._zones[part] = nil 
@@ -180,12 +180,12 @@ function ZoneTracker:RemoveZone(zone: Zone): ()
 end
 
 function ZoneTracker:TrackPlayer(player: Player): ()
-	paramAssert(player, "Player")
+	Assert.param(player, "Player")
 	self._players[player] = {}
 end
 
 function ZoneTracker:UntrackPlayer(player: Player): ()
-	paramAssert(player, "Player")
+	Assert.param(player, "Player")
 	local data = self._players[player]
 	if data then
 		self._players[player] = nil
@@ -197,7 +197,7 @@ function ZoneTracker:UntrackPlayer(player: Player): ()
 end
 
 function ZoneTracker:GetPlayerZones(player: Player): { Zone }
-	paramAssert(player, "Player")
+	Assert.param(player, "Player")
 	local zones = {}
 	local data = self._players[player]
 	if data then
@@ -209,7 +209,7 @@ function ZoneTracker:GetPlayerZones(player: Player): { Zone }
 end
 
 function ZoneTracker:GetPlayerZoneParts(player: Player, zone: Zone): { [BasePart]: unknown }
-	paramAssert(player, "Player")(zone, "string", "number")
+	Assert.param(player, "Player")(zone, "string", "number")
 	local data = self._players[player]
 	return data and data[zone] or {}
 end
