@@ -1,7 +1,7 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
-local SaveData = require(ReplicatedStorage.Modules.Configs.Common.Datastore.SaveData)
-local SaveDataDebug = require(ReplicatedStorage.Modules.Configs.Common.Datastore.SaveDataDebug)
+local SaveData = require(script.Parent.Parent.Session.Save.SaveData)
+local SaveDataDebug = require(script.Parent.SaveDataDebug)
 local DebugConfig = require(ReplicatedStorage.Modules.Configs.Common.DebugConfig)
 local Replica = require(ReplicatedStorage.Packages.Replica)
 

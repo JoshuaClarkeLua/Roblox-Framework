@@ -1,6 +1,6 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
-local SaveData = require(ReplicatedStorage.Modules.Configs.Common.Datastore.SaveData)
+local SaveData = require(ReplicatedStorage.Modules.Common.SessionSystem.Session.Save.SaveData)
 local Table = require(ReplicatedStorage.Packages.Table)
 
 export type SessionInfo = {

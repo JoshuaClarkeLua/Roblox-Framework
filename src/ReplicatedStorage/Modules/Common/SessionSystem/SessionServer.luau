@@ -4,19 +4,14 @@
 
 	Replica: https://joshuaclarkelua.github.io/Replica/
 ]]
-local HttpService = game:GetService("HttpService")
 local Players = game:GetService("Players")
-local PolicyService = game:GetService("PolicyService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
-local DataStoreConfig = require(ReplicatedStorage.Modules.Configs.Common.Datastore.DataStoreConfig)
-local Service = require(ReplicatedStorage.Modules.Common.Framework.Service)
-local PolicyDefaults = require(ReplicatedStorage.Modules.Configs.Common.Policy.PolicyDefaults)
+local DataStoreConfig = require(script.Parent.DataStore.DataStoreConfig)
+local TempReplica = require(script.Parent.Session.Temp.TempReplica)
 local ProfileStore = require(ReplicatedStorage.Packages.ProfileStore)
-local Promise = require(ReplicatedStorage.Packages.Promise)
 local Replica = require(ReplicatedStorage.Packages.Replica)
-local SessionReplica = require(ReplicatedStorage.Modules.Configs.Common.Session.SessionReplica)
 local Signal = require(ReplicatedStorage.Packages.Signal)
 local Table = require(ReplicatedStorage.Packages.Table)
 local Assert = require(ReplicatedStorage.Utils.Assert)
@@ -25,7 +20,6 @@ type PlayerData = DataStoreConfig.Data
 type Profile = ProfileStore.Profile<PlayerData>
 type ProfileStore = ProfileStore.ProfileStore<PlayerData>
 export type ProfileList = { [Player]: Profile }
-type Promise = typeof(Promise.new(...))
 export type DataReplica = DataStoreConfig.DataReplica
 
 local SAVE_DATA_TOKEN = Replica:RegisterToken("SAVE_DATA")
@@ -34,14 +28,16 @@ local PROFILE_STORE: ProfileStore
 local DATA_TEMPLATE = RunService:IsStudio() and DataStoreConfig.DATA_TEMPLATE.DEBUG or DataStoreConfig.DATA_TEMPLATE.DEFAULT
 
 local sessions = {} :: { [Player]: Session }
+local initialized = false
+local started = false
 local _loadTasks: { (player: Player, session: Session) -> () } = {}
 local onLoaded: Signal.Signal<Player, Session> = Signal.new()
 local onSaving: Signal.Signal<Player, Session> = Signal.new()
 local onReleasing: Signal.Signal<Player, Session> = Signal.new()
 
-local service = {}
+local SessionServer = {}
 
-local function newTempReplica(player: Player, profile: Profile): SessionReplica.Replica
+local function newTempReplica(player: Player, profile: Profile): TempReplica.Replica
 	local tempData = {
 		LastSession = profile.Data.SavedSession,
 	}
@@ -50,8 +46,8 @@ local function newTempReplica(player: Player, profile: Profile): SessionReplica.
 	}
 	return Replica:NewReplica({
 		Token = TEMP_DATA_TOKEN,
-		Tags = Table.reconcile(tempTags, SessionReplica.Tags),
-		Data = Table.reconcile(tempData, SessionReplica.Data),
+		Tags = Table.reconcile(tempTags, TempReplica.Tags),
+		Data = Table.reconcile(tempData, TempReplica.Data),
 		Filter = "Include",
 	})
 end
@@ -78,6 +74,7 @@ end
 
 local function newSession(player: Player, profile: Profile)
 	return {
+		Owner = player,
 		Profile = profile,
 		Temp = newTempReplica(player, profile),
 		Save = newSaveReplica(player, profile),
@@ -87,33 +84,6 @@ local function newSession(player: Player, profile: Profile)
 	}
 end
 export type Session = typeof(newSession(...))
-
-local function loadPoliciesAsync(player: Player): ()
-	for policy, value in pairs(PolicyDefaults) do
-		if typeof(value) == "table" then
-			value = HttpService:JSONEncode(value)
-		end
-		player:SetAttribute(policy, value)
-	end
-	
-	local success, info
-	repeat
-		if player.Parent ~= Players then
-			return
-		end
-		success, info = pcall(PolicyService.GetPolicyInfoForPlayerAsync, PolicyService, player)
-		if not success then
-			task.wait(3)
-		end
-	until success
-	
-	for policy, value in pairs(info) do
-		if typeof(value) == "table" then
-			value = HttpService:JSONEncode(value)
-		end
-		player:SetAttribute(policy, value)
-	end
-end
 
 local function getProfileLoadParams(player: Player)
 	return {
@@ -209,12 +179,25 @@ local function loadSessionAsync(player: Player, profile: Profile)
 	end)
 
 	-- Run load tasks (yields)
-	local promises = {}
-	for _, loadTask in ipairs(_loadTasks) do
-		local promise = Promise.try(loadTask, player, session)
-		table.insert(promises, promise)
+	do
+		local thread = coroutine.running()
+		local _tasks, _tasksFinished = 0, 0
+		for _, loadTask in ipairs(_loadTasks) do
+			_tasks += 1
+			task.defer(function()
+				local success = pcall(loadTask, player, session)
+				_tasksFinished += 1
+				if success then
+					if _tasksFinished == _tasks then
+						coroutine.resume(thread, true)
+					end
+				else
+					coroutine.resume(thread, false)
+				end
+			end)
+		end
 	end
-	local success = Promise.all(promises):await()
+	local success = coroutine.yield()
 	if success and player:IsDescendantOf(Players) and profile:IsActive() then
 		-- finish loading the session
 		onLoaded:Fire(player, session)
@@ -244,8 +227,6 @@ local function onPlayerAdded(player: Player): ()
 		return
 	end
 
-	-- Load player policy info
-	task.spawn(loadPoliciesAsync, player)
 	-- Create and load the session
 	loadSessionAsync(player, profile)
 end
@@ -254,47 +235,48 @@ local function onPlayerRemoving(player: Player): ()
 	unloadSession(player)
 end
 
-function service:OnInit(): ()
-	PROFILE_STORE = ProfileStore.New(`PlayerData-{tostring(DataStoreConfig.VERSION)}`, DATA_TEMPLATE)
-end
-
-function service:OnStart(): ()
-	for _, player in ipairs(Players:GetPlayers()) do
-		task.spawn(onPlayerAdded, player)
+function SessionServer.init(): ()
+	if initialized then
+		return
 	end
-	Players.PlayerAdded:Connect(onPlayerAdded)
-	Players.PlayerRemoving:Connect(onPlayerRemoving)
+	initialized = true
+	PROFILE_STORE = ProfileStore.New(`PlayerData-{tostring(DataStoreConfig.VERSION)}`, DATA_TEMPLATE)
+	
+	-- Delay start to allow initial listeners to be connected
+	task.delay(0.1, function()
+		for _, player in ipairs(Players:GetPlayers()) do
+			task.spawn(onPlayerAdded, player)
+		end
+		Players.PlayerAdded:Connect(onPlayerAdded)
+		Players.PlayerRemoving:Connect(onPlayerRemoving)
+
+		started = true
+	end)
 end
 
-function service:IsLoaded(player: Player): boolean
+function SessionServer.isLoaded(player: Player): boolean
 	Assert.param(player, "Player")
 	local session = sessions[player]
 	return session ~= nil and session.Profile:IsActive()
 end
 
-function service:GetSession(player: Player): Session
+function SessionServer.getSession(player: Player): Session
 	Assert.param(player, "Player")
-	if not service:IsLoaded(player) then
+	if not SessionServer.isLoaded(player) then
 		error("Tried getting session for player that is not loaded")
 	end
 	return sessions[player]
 end
 
-function service:GetSessionId(player: Player): string
-	Assert.param(player, "Player")
-	local session = sessions[player]
-	return session.Save.Id
-end
-
-function service:OnLoading(fn: (player: Player, session: Session) -> ()): ()
+function SessionServer.onLoading(fn: (player: Player, session: Session) -> ()): ()
 	Assert.param(fn, "function")
-	if self.Started then
-		error("SessionService.OnLoading cannot be called after SessionService has started")
+	if started then
+		error("SessionServer.onLoading() cannot be called after SessionServer has started")
 	end
 	table.insert(_loadTasks, fn)
 end
 
-function service:OnLoaded(listener: (player: Player, session: Session) -> ()): RBXScriptSignal
+function SessionServer.onLoaded(listener: (player: Player, session: Session) -> ()): RBXScriptConnection
 	Assert.param(listener, "function")
 	for player, session in pairs(sessions) do
 		task.spawn(listener, player, session)
@@ -302,17 +284,17 @@ function service:OnLoaded(listener: (player: Player, session: Session) -> ()): R
 	return onLoaded:Connect(listener) :: any
 end
 
-function service:OnSaving(listener: (player: Player, session: Session) -> ()): RBXScriptSignal
+function SessionServer.onSaving(listener: (player: Player, session: Session) -> ()): RBXScriptConnection
 	Assert.param(listener, "function")
 	return onSaving:Connect(listener) :: any
 end
 
-function service:OnReleasing(listener: (player: Player, session: Session) -> ()): RBXScriptSignal
+function SessionServer.onReleasing(listener: (player: Player, session: Session) -> ()): RBXScriptConnection
 	Assert.param(listener, "function")
 	return onReleasing:Connect(listener) :: any
 end
 
-function service:WaitForLoad(player: Player): Session?
+function SessionServer.waitForSession(player: Player): Session?
 	Assert.param(player, "Player")
 	if not player:IsDescendantOf(game) then
 		return
@@ -348,7 +330,7 @@ function service:WaitForLoad(player: Player): Session?
 	return save
 end
 
-function service:GetLoadedPlayers(): { Player }
+function SessionServer.getLoadedPlayers(): { Player }
 	local players = {}
 	for player in pairs(sessions) do
 		table.insert(players, player)
@@ -356,30 +338,12 @@ function service:GetLoadedPlayers(): { Player }
 	return players
 end
 
-function service:Save(player: Player): ()
+function SessionServer.save(player: Player): ()
 	Assert.param(player, "Player")
-	if not service:IsLoaded(player) then
+	if not SessionServer.isLoaded(player) then
 		error("Tried saving player that is not loaded")
 	end
 	sessions[player].Profile:Save()
 end
 
-function service:GetPolicy(player: Player, policy: string): any
-	local value = player:GetAttribute(policy)
-	return if value ~= nil then value else PolicyDefaults[policy]
-end
-
-function service:GetTotalPlaytime(player: Player): number
-	if not service:IsLoaded(player) then
-		return 0
-	end
-	local session = service:GetSession(player)
-	local total = session.Save.Data.TotalPlaytime
-	local lastSave = session.Save.Data.SavedSession.LeaveTime
-	local now = workspace:GetServerTimeNow()
-	local elapsed = now - lastSave
-	total += elapsed
-	return total
-end
-
-return Service:new("SessionService", service)
+return SessionServer

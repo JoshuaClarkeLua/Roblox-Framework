@@ -1,6 +1,6 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
-local DefaultSaveData = require(ReplicatedStorage.Modules.Configs.Common.Datastore.DefaultSaveData)
+local SaveDefault = require(script.Parent.Parent.Default.SaveDefault)
 local Table = require(ReplicatedStorage.Packages.Table)
 
 
@@ -14,6 +14,6 @@ local _Data = {
 	Storage = {},
 }
 
-local Data = Table.reconcile(_Data, DefaultSaveData)
+local Data = Table.reconcile(_Data, SaveDefault)
 export type Data = typeof(Data)
 return Data

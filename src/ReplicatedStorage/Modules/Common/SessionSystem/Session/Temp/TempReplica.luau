@@ -1,5 +1,5 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local SessionData = require(script.Parent.SessionData)
+local SessionData = require(script.Parent.TempData)
 local Replica = require(ReplicatedStorage.Packages.Replica)
 
 local SessionReplica = {

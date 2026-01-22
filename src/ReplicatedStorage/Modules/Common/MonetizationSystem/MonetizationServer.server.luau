@@ -1,20 +1,20 @@
-local ServerScriptService = game:GetService("ServerScriptService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
-local SessionService = require(ServerScriptService.Services.SessionService)
+local SessionSystem = require(ReplicatedStorage.Modules.Common.SessionSystem)
 local Gamepass = require(script.Parent.Config.Gamepass)
 local Product = require(script.Parent.Config.Product)
 local system = require(script.Parent)
 
 local function receiptValidator(player: Player, receipt: system.Receipt): boolean
-	return SessionService:WaitForLoad(player) ~= nil
+	return SessionSystem.waitForSession(player) ~= nil
 end
 
 local function onProductPurchaseProcessed(player: Player, id: number): ()
-	local session = SessionService:GetSession(player)
+	local session = SessionSystem.getSession(player)
 	local save = session.Save
 	local count = save.Data.ProductPurchases[id] or 0
 	save:SetValue(`ProductPurchases.{id}`, count + 1)
-	SessionService:Save(player)
+	SessionSystem.save(player)
 end
 
 local function addProducts(products): ()
@@ -42,8 +42,8 @@ system.onProductPurchaseProcessed:Connect(onProductPurchaseProcessed)
 -- Add products and gamepasses
 addProducts(Product)
 addGamepasses(Gamepass)
--- Add load task to SessionService
-SessionService:OnLoading(function(player: Player)
+-- Add load task to SessionSystem
+SessionSystem.onLoading(function(player: Player)
 	-- wait for player marketplace data to load
 	system:OnPlayerLoaded(player):await()
 end)

@@ -10,7 +10,7 @@ local Controller = require(ReplicatedStorage.Modules.Common.Framework.Controller
 local Fusion = require(ReplicatedStorage.Packages.Fusion)
 local ClientState = require(ReplicatedStorage.Controllers.GameController.ClientState)
 local loadClientState = require(ReplicatedStorage.Controllers.GameController.loadClientState)
-local SessionController = require(ReplicatedStorage.Controllers.SessionController)
+local SessionSystem = require(ReplicatedStorage.Modules.Common.SessionSystem)
 
 local function updateSettings(): ()
 	local function setVolume(group: SoundGroup, val: boolean): ()
@@ -29,7 +29,7 @@ local function updateSettings(): ()
 	end
 end
 
-local function onSessionReceived(player: Player, session: SessionController.Session): ()
+local function onSessionReceived(player: Player, session: SessionSystem.Session): ()
 	if player ~= Players.LocalPlayer then
 		return
 	end
@@ -40,7 +40,7 @@ end
 
 function controller:OnInit()
 	-- Load Session
-	SessionController:OnSessionReceived(onSessionReceived)
+	SessionSystem.onSessionReceived(onSessionReceived)
 end
 
 function controller:OnStart()

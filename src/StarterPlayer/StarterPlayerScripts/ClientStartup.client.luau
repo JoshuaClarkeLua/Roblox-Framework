@@ -5,9 +5,10 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local player = Players.LocalPlayer
 if workspace.StreamingEnabled == true and player:GetAttribute("PersistentLoaded") ~= true then
-	warn("Waiting for persistent loaded")
+	print("Waiting for persistent loaded")
 	player:GetAttributeChangedSignal("PersistentLoaded"):Wait()
 end
+print("Persistent models successfully loaded!")
 local Controller = require(ReplicatedStorage.Modules.Common.Framework.Controller)
 local Replica = require(ReplicatedStorage.Packages.Replica)
 
@@ -39,9 +40,6 @@ local function start(): ()
 		-- Start controllers when initial data is received
 		Controller:start(CONTROLLERS):await()
 	end)
-	
-	-- Request initial data
-	Replica:RequestData()
 end
 
 init()

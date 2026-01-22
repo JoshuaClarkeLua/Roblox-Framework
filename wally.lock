@@ -35,7 +35,7 @@ dependencies = []
 [[package]]
 name = "joshuaclarkelua/framework"
 version = "1.0.0"
-dependencies = [["Component", "joshuaclarkelua/component@4.1.1"], ["FastCast", "joshuaclarkelua/fastcast@1.0.0"], ["Fusion", "elttob/fusion@0.3.0"], ["Input", "sleitnick/input@2.3.0"], ["PriorityQueue", "joshuaclarkelua/priorityqueue@1.0.0"], ["ProfileStore", "joshuaclarkelua/profilestore@1.0.3"], ["Promise", "joshuaclarkelua/typed-promise@0.2.0"], ["Replica", "joshuaclarkelua/replica@1.7.2"], ["Shake", "sleitnick/shake@0.1.7"], ["Signal", "joshuaclarkelua/signal@1.0.1"], ["Table", "joshuaclarkelua/table@1.0.1"], ["TopbarPlus", "1foreverhd/topbarplus@3.4.0"], ["Trove", "joshuaclarkelua/trove@1.4.2"], ["ViewportModel", "joshuaclarkelua/viewportmodel@1.0.0"], ["WeightedRandom", "joshuaclarkelua/weightedrandom@2.0.0"]]
+dependencies = [["Component", "joshuaclarkelua/component@4.1.1"], ["FastCast", "joshuaclarkelua/fastcast@1.0.0"], ["Fusion", "elttob/fusion@0.3.0"], ["Input", "sleitnick/input@2.3.0"], ["PriorityQueue", "joshuaclarkelua/priorityqueue@1.0.0"], ["ProfileStore", "joshuaclarkelua/profilestore@1.0.3"], ["Promise", "joshuaclarkelua/typed-promise@0.2.0"], ["Replica", "joshuaclarkelua/replica@1.8.1"], ["Shake", "sleitnick/shake@0.1.7"], ["Signal", "joshuaclarkelua/signal@1.0.1"], ["Table", "joshuaclarkelua/table@1.0.1"], ["TopbarPlus", "1foreverhd/topbarplus@3.4.0"], ["Trove", "joshuaclarkelua/trove@1.4.2"], ["ViewportModel", "joshuaclarkelua/viewportmodel@1.0.0"], ["WeightedRandom", "joshuaclarkelua/weightedrandom@2.0.0"]]
 
 [[package]]
 name = "joshuaclarkelua/priorityqueue"
@@ -54,7 +54,7 @@ dependencies = []
 
 [[package]]
 name = "joshuaclarkelua/replica"
-version = "1.7.2"
+version = "1.8.1"
 dependencies = [["Comm", "joshuaclarkelua/comm@1.0.3"], ["Signal", "joshuaclarkelua/signal@1.0.1"]]
 
 [[package]]

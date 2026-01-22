@@ -6,14 +6,14 @@ local UserInputService = game:GetService("UserInputService")
 
 -- Imports
 local ClientState = require(ReplicatedStorage.Controllers.GameController.ClientState)
-local SessionController = require(ReplicatedStorage.Controllers.SessionController)
 local MonetizationSystem = require(ReplicatedStorage.Modules.Common.MonetizationSystem)
 local Gamepass = require(ReplicatedStorage.Modules.Common.MonetizationSystem.Config.Gamepass)
+local SessionSystem = require(ReplicatedStorage.Modules.Common.SessionSystem)
 local Fusion = require(ReplicatedStorage.Packages.Fusion)
 local RobloxUtil = require(ReplicatedStorage.Utils.RobloxUtil)
 
 local player = Players.LocalPlayer
-local session: SessionController.Session
+local session: SessionSystem.Session
 local state, scope = ClientState, ClientState.Scope
 
 local function loadCore(): ()
@@ -96,7 +96,7 @@ local function loadGame(): ()
 end
 
 init()
-return function(_session: SessionController.Session)
+return function(_session: SessionSystem.Session)
 	session = _session
 	loadCore()
 	loadGame()

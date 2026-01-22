@@ -6,7 +6,7 @@ realm = "shared"
 
 [dependencies]
 ## Networking
-Replica = "joshuaclarkelua/replica@1.7.2"
+Replica = "joshuaclarkelua/replica@1.8.1"
 ## UI
 Fusion = "elttob/fusion@0.3.0"
 ## Libs
