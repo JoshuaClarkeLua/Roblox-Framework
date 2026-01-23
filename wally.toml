@@ -6,22 +6,19 @@ realm = "shared"
 
 [dependencies]
 ## Networking
-Replica = "joshuaclarkelua/replica@1.8.1"
+Replica = "joshuaclarkelua/replica@^1"
 ## UI
 Fusion = "elttob/fusion@0.3.0"
 ## Libs
 ProfileStore = "joshuaclarkelua/profilestore@1.0.3"
-Component = "joshuaclarkelua/component@4.1.1"
+Component = "sleitnick/component@^2"
 Promise = "joshuaclarkelua/typed-promise@0.2.0"
-Signal = "joshuaclarkelua/signal@1.0.1"
-Input = "sleitnick/input@2.3.0"
-Trove = "joshuaclarkelua/trove@1.4.2"
+Signal = "sleitnick/signal@^*"
+Trove = "sleitnick/trove@^*"
 ViewportModel = "joshuaclarkelua/viewportmodel@1.0.0"
-FastCast = "joshuaclarkelua/fastcast@1.0.0"
 ## Utils
 Table = "joshuaclarkelua/table@1.0.1"
 PriorityQueue = "joshuaclarkelua/priorityqueue@1.0.0"
 WeightedRandom = "joshuaclarkelua/weightedrandom@2.0.0"
 ## Misc
-Shake = "sleitnick/shake@0.1.7"
 TopbarPlus = "1foreverhd/topbarplus@3.4.0"

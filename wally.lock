@@ -18,24 +18,9 @@ version = "4.0.0"
 dependencies = []
 
 [[package]]
-name = "joshuaclarkelua/comm"
-version = "1.0.3"
-dependencies = [["Option", "sleitnick/option@1.0.5"], ["Promise", "joshuaclarkelua/promise@4.0.12"], ["Signal", "joshuaclarkelua/signal@1.0.1"]]
-
-[[package]]
-name = "joshuaclarkelua/component"
-version = "4.1.1"
-dependencies = [["Promise", "joshuaclarkelua/promise@4.0.12"], ["Signal", "joshuaclarkelua/signal@1.0.1"], ["Symbol", "sleitnick/symbol@2.0.1"], ["Trove", "sleitnick/trove@1.8.0"]]
-
-[[package]]
-name = "joshuaclarkelua/fastcast"
-version = "1.0.0"
-dependencies = []
-
-[[package]]
 name = "joshuaclarkelua/framework"
 version = "1.0.0"
-dependencies = [["Component", "joshuaclarkelua/component@4.1.1"], ["FastCast", "joshuaclarkelua/fastcast@1.0.0"], ["Fusion", "elttob/fusion@0.3.0"], ["Input", "sleitnick/input@2.3.0"], ["PriorityQueue", "joshuaclarkelua/priorityqueue@1.0.0"], ["ProfileStore", "joshuaclarkelua/profilestore@1.0.3"], ["Promise", "joshuaclarkelua/typed-promise@0.2.0"], ["Replica", "joshuaclarkelua/replica@1.8.1"], ["Shake", "sleitnick/shake@0.1.7"], ["Signal", "joshuaclarkelua/signal@1.0.1"], ["Table", "joshuaclarkelua/table@1.0.1"], ["TopbarPlus", "1foreverhd/topbarplus@3.4.0"], ["Trove", "joshuaclarkelua/trove@1.4.2"], ["ViewportModel", "joshuaclarkelua/viewportmodel@1.0.0"], ["WeightedRandom", "joshuaclarkelua/weightedrandom@2.0.0"]]
+dependencies = [["Component", "sleitnick/component@2.4.8"], ["Fusion", "elttob/fusion@0.3.0"], ["PriorityQueue", "joshuaclarkelua/priorityqueue@1.0.0"], ["ProfileStore", "joshuaclarkelua/profilestore@1.0.3"], ["Promise", "joshuaclarkelua/typed-promise@0.2.0"], ["Replica", "joshuaclarkelua/replica@1.9.0"], ["Signal", "sleitnick/signal@2.0.3"], ["Table", "joshuaclarkelua/table@1.0.1"], ["TopbarPlus", "1foreverhd/topbarplus@3.4.0"], ["Trove", "sleitnick/trove@1.8.0"], ["ViewportModel", "joshuaclarkelua/viewportmodel@1.0.0"], ["WeightedRandom", "joshuaclarkelua/weightedrandom@2.0.0"]]
 
 [[package]]
 name = "joshuaclarkelua/priorityqueue"
@@ -48,28 +33,13 @@ version = "1.0.3"
 dependencies = []
 
 [[package]]
-name = "joshuaclarkelua/promise"
-version = "4.0.12"
-dependencies = []
-
-[[package]]
 name = "joshuaclarkelua/replica"
-version = "1.8.1"
-dependencies = [["Comm", "joshuaclarkelua/comm@1.0.3"], ["Signal", "joshuaclarkelua/signal@1.0.1"]]
-
-[[package]]
-name = "joshuaclarkelua/signal"
-version = "1.0.1"
-dependencies = []
+version = "1.9.0"
+dependencies = [["Comm", "sleitnick/comm@1.0.1"], ["Signal", "sleitnick/signal@2.0.3"]]
 
 [[package]]
 name = "joshuaclarkelua/table"
 version = "1.0.1"
-dependencies = []
-
-[[package]]
-name = "joshuaclarkelua/trove"
-version = "1.4.2"
 dependencies = []
 
 [[package]]
@@ -88,19 +58,19 @@ version = "2.0.0"
 dependencies = []
 
 [[package]]
-name = "sleitnick/input"
-version = "2.3.0"
-dependencies = [["Signal", "sleitnick/signal@2.0.3"], ["Trove", "sleitnick/trove@1.8.0"]]
+name = "sleitnick/comm"
+version = "1.0.1"
+dependencies = [["Option", "sleitnick/option@1.0.5"], ["Promise", "evaera/promise@4.0.0"], ["Signal", "sleitnick/signal@2.0.3"]]
+
+[[package]]
+name = "sleitnick/component"
+version = "2.4.8"
+dependencies = [["Promise", "evaera/promise@4.0.0"], ["Signal", "sleitnick/signal@2.0.3"], ["Symbol", "sleitnick/symbol@2.0.1"], ["Trove", "sleitnick/trove@1.8.0"]]
 
 [[package]]
 name = "sleitnick/option"
 version = "1.0.5"
 dependencies = []
-
-[[package]]
-name = "sleitnick/shake"
-version = "0.1.7"
-dependencies = [["Trove", "sleitnick/trove@0.4.2"]]
 
 [[package]]
 name = "sleitnick/signal"
@@ -110,11 +80,6 @@ dependencies = []
 [[package]]
 name = "sleitnick/symbol"
 version = "2.0.1"
-dependencies = []
-
-[[package]]
-name = "sleitnick/trove"
-version = "0.4.2"
 dependencies = []
 
 [[package]]
