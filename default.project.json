@@ -12,27 +12,19 @@
         },
         "Modules": {
           "$className": "Folder",
-          "$path": "src/ReplicatedStorage/Modules"
+          "$path": "src/Shared/Modules"
         },
         "Interface": {
           "$className": "Folder",
-          "$path": "src/ReplicatedStorage/Interface"
+          "$path": "src/Shared/Interface"
         },
-        "Controllers": {
+        "Configs": {
           "$className": "Folder",
-          "$path": "src/ReplicatedStorage/Controllers"
+          "$path": "src/Shared/Configs"
         },
         "Components": {
           "$className": "Folder",
-          "$path": "src/Components/Client"
-        },
-        "Remotes": {
-          "$className": "Folder",
-          "$path": "src/ReplicatedStorage/Remotes"
-        },
-        "Utils": {
-          "$className": "Folder",
-          "$path": "src/ReplicatedStorage/Utils"
+          "$path": "src/Shared/Components"
         }
       },
   
@@ -40,19 +32,15 @@
         "$className": "ServerScriptService",
         "Modules": {
           "$className": "Folder",
-          "$path": "src/ServerScriptService/Modules"
+          "$path": "src/Server/Modules"
         },
         "Scripts": {
           "$className": "Folder",
-          "$path": "src/ServerScriptService/Scripts"
-        },
-        "Services": {
-          "$className": "Folder",
-          "$path": "src/ServerScriptService/Services"
+          "$path": "src/Server/Scripts"
         },
         "Components": {
           "$className": "Folder",
-          "$path": "src/Components/Server"
+          "$path": "src/Server/Components"
         }
       },
   
@@ -60,17 +48,17 @@
         "$className": "StarterPlayer",
         "StarterPlayerScripts": {
             "$className": "StarterPlayerScripts",
-            "$path": "src/StarterPlayer/StarterPlayerScripts"
+            "$path": "src/Client/Scripts"
         },
         "StarterCharacterScripts": {
             "$className": "StarterCharacterScripts",
-            "$path": "src/StarterPlayer/StarterCharacterScripts"
+            "$path": "src/Client/CharacterScripts"
         }
       },
   
       "ReplicatedFirst": {
         "$className": "ReplicatedFirst",
-        "Modules": {
+        "Scripts": {
             "$path": "src/ReplicatedFirst"
         }
       }
