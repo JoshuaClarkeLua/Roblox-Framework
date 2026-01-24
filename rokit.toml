@@ -7,6 +7,3 @@
 rojo = "rojo-rbx/rojo@7.5.1"
 wally = "UpliftGames/wally@0.3.2"
 wally-package-types = "JohnnyMorganz/wally-package-types@1.4.2"
-selene = "Kampfkarren/selene@0.28.0"
-lune = "lune-org/lune@0.8.9"
-asphalt = "jacktabscode/asphalt@1.0.0-pre.8"
