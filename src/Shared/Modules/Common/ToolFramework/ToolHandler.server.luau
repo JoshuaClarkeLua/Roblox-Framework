@@ -1,4 +1,4 @@
-local Tool = require(script.Parent)
+local ToolFramework = require(script.Parent)
 
 local toolUseThreads = {} :: { [Tool]: {
 	player: Player,
@@ -16,7 +16,7 @@ local toolUseMeta = {
 				coroutine.close(thread)
 			end
 			self.abilities[ability] = nil
-			Tool.cancelUse(self.player, self.tool, ability)
+			ToolFramework.cancelUse(self.player, self.tool, ability)
 		end,
 		Cancel = function(self, ability: string)
 			self:Remove(ability)
@@ -41,6 +41,14 @@ local function hasThread(player: Player, tool: Tool, ability: string): boolean
 	return toolUseThreads[tool].player == player and toolUseThreads[tool].abilities[ability] ~= nil
 end
 
+local function getToolUse(player: Player, tool: Tool)
+	local toolUse = toolUseThreads[tool]
+	if not toolUse or toolUse.player ~= player then
+		return nil
+	end
+	return toolUse
+end
+
 local function onCancel(player: Player, tool: Tool, ability: string)
 	if typeof(tool) ~= "Instance" or not tool:IsA("Tool") then
 		error("Invalid parameter #2: 'Tool' expected, got " .. typeof(tool))
@@ -49,19 +57,19 @@ local function onCancel(player: Player, tool: Tool, ability: string)
 		error("Invalid parameter #1: 'string' expected, got " .. typeof(ability))
 	end
 	if
-		Tool.hasAbility(tool, ability) and (Tool.isUsing(tool, ability) or hasThread(player, tool, ability))
+		ToolFramework.hasAbility(tool, ability) and (ToolFramework.isUsing(tool, ability) or hasThread(player, tool, ability))
 	then
 		local toolUse = toolUseThreads[tool]
 		if toolUse then
 			toolUse:Cancel(ability)
 		else
-			Tool.cancelUse(player, tool, ability)
+			ToolFramework.cancelUse(player, tool, ability)
 		end
 	end
 end
 
 local function createUseThread(player: Player, tool: Tool, ability: string): ()
-	local duration = Tool.getUseDuration(tool, ability)
+	local duration = ToolFramework.getUseDuration(tool, ability)
 	local thread = task.delay(duration, onCancel, player, tool, ability)
 	if not toolUseThreads[tool] then
 		local toolUse
@@ -91,7 +99,7 @@ local function validateHitDistance(fromPos: Vector3, fromSize: Vector3, hitCF: C
 	return true
 end
 
-local function _validateToolHit(player: Player, tool: Tool, ability: string, hitData: Tool.HitData): boolean?
+local function _validateToolHit(player: Player, tool: Tool, ability: string, hitData: ToolFramework.HitData): boolean?
 	local char = player.Character
 	local humanoid = char.Humanoid :: Humanoid
 	local distanceBuffer = char.Humanoid.WalkSpeed * .15
@@ -100,7 +108,7 @@ local function _validateToolHit(player: Player, tool: Tool, ability: string, hit
 	local size = inst.Size
 
 	-- Validate instance range
-	local config = Tool.getAbilityConfig(tool, ability)
+	local config = ToolFramework.getAbilityConfig(tool, ability)
 	local range = config.maxRange or 1024
 	if range then
 		local root = humanoid.RootPart
@@ -121,31 +129,35 @@ local function _validateToolHit(player: Player, tool: Tool, ability: string, hit
 	return true
 end
 
-local function validateToolHit(player: Player, tool: Tool, ability: string, hitData: Tool.HitData): boolean
+local function validateToolHit(player: Player, tool: Tool, ability: string, hitData: ToolFramework.HitData): boolean
 	return _validateToolHit(player, tool, ability, hitData) == true
 end
 
 
-Tool.initServer()
+ToolFramework.initServer()
 
-Tool._listenForUseRemote(function(player: Player, ability: string)
+ToolFramework._listenForUseRemote(function(player: Player, ability: string)
 	if typeof(ability) ~= "string" then
 		error("Invalid parameter #1: 'string' expected, got " .. typeof(ability))
 	end
-	local tool = Tool.getPlayerEquippedTool(player)
-	if tool and Tool.canUse(tool, ability) and not hasThread(player, tool, ability) then
-		Tool.setAbilityAttribute(tool, ability, Tool.ATTRIBUTES.LAST_USE, workspace:GetServerTimeNow())
-		Tool.setAbilityAttribute(tool, ability, Tool.ATTRIBUTES.USE_HITS, 0)
+	local tool = ToolFramework.getPlayerEquippedTool(player)
+	if tool and ToolFramework.canUse(tool, ability) then
+		local toolUse = getToolUse(player, tool)
+		if toolUse then
+			toolUse:Remove(ability)
+		end
+		ToolFramework.setAbilityAttribute(tool, ability, ToolFramework.ATTRIBUTES.LAST_USE, workspace:GetServerTimeNow())
+		ToolFramework.setAbilityAttribute(tool, ability, ToolFramework.ATTRIBUTES.USE_HITS, 0)
 
-		if Tool.getUseDuration(tool, ability) ~= math.huge then
+		if ToolFramework.getUseDuration(tool, ability) ~= math.huge then
 			createUseThread(player, tool, ability)
 		end
 
-		Tool.Events.OnUse:Fire(player, tool, ability)
+		ToolFramework.Events.OnUse:Fire(player, tool, ability)
 	end
 end)
 
-Tool._listenForHitRemote(function(player: Player, ability: string, hitData: Tool.HitData)
+ToolFramework._listenForHitRemote(function(player: Player, ability: string, hitData: ToolFramework.HitData)
 	if typeof(ability) ~= "string" then
 		error("Invalid parameter #1: 'string' expected, got " .. typeof(ability))
 	end
@@ -156,12 +168,12 @@ Tool._listenForHitRemote(function(player: Player, ability: string, hitData: Tool
 	if not hitData.Instance then
 		return
 	end
-	local tool = Tool.getPlayerEquippedTool(player)
-	if tool and Tool.canHit(tool, ability) and validateToolHit(player, tool, ability, hitData) then
-		local oldHits = Tool.getUseHits(tool, ability)
-		Tool.setAbilityAttribute(tool, ability, Tool.ATTRIBUTES.USE_HITS, oldHits + 1)
-		Tool.Events.OnHit:Fire(player, tool, ability, hitData)
+	local tool = ToolFramework.getPlayerEquippedTool(player)
+	if tool and ToolFramework.canHit(tool, ability) and validateToolHit(player, tool, ability, hitData) then
+		local oldHits = ToolFramework.getUseHits(tool, ability)
+		ToolFramework.setAbilityAttribute(tool, ability, ToolFramework.ATTRIBUTES.USE_HITS, oldHits + 1)
+		ToolFramework.Events.OnHit:Fire(player, tool, ability, hitData)
 	end
 end)
 
-Tool._listenForCancelRemote(onCancel)
+ToolFramework._listenForCancelRemote(onCancel)
