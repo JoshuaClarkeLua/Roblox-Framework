@@ -3,7 +3,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local UserInputService = game:GetService("UserInputService")
 
 -- Imports
-local DefaultSettings = require(ReplicatedStorage.Configs.DefaultSettings)
+local DefaultSettings = require(ReplicatedStorage.Data.DefaultSettings)
 local Fusion = require(ReplicatedStorage.Packages.Fusion)
 local Table = require(ReplicatedStorage.Packages.Table)
 

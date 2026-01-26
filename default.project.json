@@ -18,13 +18,9 @@
           "$className": "Folder",
           "$path": "src/Shared/Interface"
         },
-        "Configs": {
+        "Data": {
           "$className": "Folder",
-          "$path": "src/Shared/Configs"
-        },
-        "Components": {
-          "$className": "Folder",
-          "$path": "src/Shared/Components"
+          "$path": "src/Shared/Data"
         }
       },
   
@@ -37,10 +33,6 @@
         "Scripts": {
           "$className": "Folder",
           "$path": "src/Server/Scripts"
-        },
-        "Components": {
-          "$className": "Folder",
-          "$path": "src/Server/Components"
         }
       },
   
@@ -58,8 +50,13 @@
   
       "ReplicatedFirst": {
         "$className": "ReplicatedFirst",
+        "Modules": {
+          "$className": "Folder",
+          "$path": "src/ReplicatedFirst/Modules"
+        },
         "Scripts": {
-            "$path": "src/ReplicatedFirst"
+          "$className": "Folder",
+          "$path": "src/ReplicatedFirst/Scripts"
         }
       }
     }
