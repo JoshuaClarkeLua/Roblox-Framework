@@ -35,7 +35,7 @@ local function onToolAdded(player: Player, tool: Tool)
 			return
 		end
 
-		ToolFramework.registerUse()
+		ToolFramework.registerUse("")
 		swingTrack:Play()
 	end
 

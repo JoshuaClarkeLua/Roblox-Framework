@@ -84,7 +84,7 @@ function module.isValid(value: any, ...: Validate): (boolean, string?)
 	return true
 end
 
-function module.is(value: any, ...: Validate)
+function module.is(value: any, ...: Validate): ()
 	local success, err = module.isValid(value, ...)
 	if not success then
 		error(`Invalid value: {err}`, 3)
@@ -117,6 +117,12 @@ end
 function module.param(value: any, ...: Validate): AssertParamFn
 	index = 0
 	return assertParam(value, ...)
+end
+
+function module.errorPrefix(prefix: string, isValid: boolean, err: string?): ()
+	if isValid == false then
+		error(`{prefix}{err}`)
+	end
 end
 
 return module

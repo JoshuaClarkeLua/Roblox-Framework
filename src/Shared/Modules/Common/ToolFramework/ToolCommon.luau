@@ -1,15 +1,18 @@
 --[=[
-	@class ToolFramework
+	@class ToolCommon
 	@tag Tool
 ]=]
-local ToolFramework = {}
+local ToolCommon = {}
 
 -- Services
+local ContextActionService = game:GetService("ContextActionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
+local UserInputService = game:GetService("UserInputService")
 
 -- Imports
+local Assert = require(ReplicatedStorage.Modules.Utils.Assert)
 local RobloxUtil = require(ReplicatedStorage.Modules.Utils.RobloxUtil)
 local Signal = require(ReplicatedStorage.Packages.Signal)
 local Trove = require(ReplicatedStorage.Packages.Trove)
@@ -49,7 +52,7 @@ export type AbilityBindCallback = (
 	inputObject: InputObject
 ) -> ()
 export type Ability = {
-	config: (tool: Tool) -> AbilityConfig,
+	getConfig: () -> AbilityConfig,
 	bind: (context: ToolContext) -> (() -> ())?,
 }
 export type AbilityServerCallbacks = {
@@ -58,6 +61,7 @@ export type AbilityServerCallbacks = {
 	cancel: ((context: ToolContext, trove: any) -> ())?,
 }
 export type AbilityServer = AbilityServerCallbacks & {
+	getConfig: () -> AbilityConfig,
 	onBind: ((context: ToolContext, bindTrove: Trove.Trove) -> AbilityServerCallbacks?)?,
 }
 export type AbilityModule = ModuleScript & {
@@ -71,6 +75,15 @@ export type ToolContext = {
 	Ability: string?,
 }
 export type ToolAbilityData = { [any]: any }
+export type SimpleBindConfig = {
+	Controls: { Enum.KeyCode },
+	AbilityButtonConfig: {
+		Text: string?,
+		Image: string?,
+		Position: UDim2?,
+		Size: UDim2?,
+	}?,
+}
 
 --VARIABLES------------------------------------------
 local initialized = false
@@ -104,15 +117,15 @@ function ToolContext.new(player: Player, character: Model, humanoid: Humanoid, t
 end
 
 function ToolContext:SetAbilityAttribute(attribute: string, value: any): ()
-	ToolFramework.setAbilityAttribute(self.Tool, self.Ability, attribute, value)
+	ToolCommon.setAbilityAttribute(self.Tool, self.Ability, attribute, value)
 end
 
 function ToolContext:GetAbilityAttribute(attribute: string): any
-	return ToolFramework.getAbilityAttribute(self.Tool, self.Ability, attribute)
+	return ToolCommon.getAbilityAttribute(self.Tool, self.Ability, attribute)
 end
 
 function ToolContext:ClearAbilityAttributes(): ()
-	ToolFramework.clearAbilityAttributes(self.Tool, self.Ability)
+	ToolCommon.clearAbilityAttributes(self.Tool, self.Ability)
 end
 
 
@@ -133,7 +146,7 @@ end
 export type Session = typeof(newSession(...))
 
 local function checkFilter(player: Player, tool: Tool, filter: (Tool | Filter)?): boolean
-	if not ToolFramework.playerOwnsTool(player, tool) then
+	if not ToolCommon.playerOwnsTool(player, tool) then
 		return false
 	end
 	if
@@ -194,7 +207,7 @@ local function handleToolAdded(player: Player, tool: Tool): ()
 		activatedConn = tool.Activated:Connect(function()
 			local now = workspace:GetServerTimeNow()
 			onActivated:Fire(player, tool)
-			tool:SetAttribute(ToolFramework.ATTRIBUTES.LAST_ACTIVATED, now)
+			tool:SetAttribute(ToolCommon.ATTRIBUTES.LAST_ACTIVATED, now)
 		end)
 		session.tools[tool] = cleanup
 	end
@@ -287,117 +300,7 @@ local function init(): ()
 	Players.PlayerRemoving:Connect(onPlayerRemoving)
 end
 
-local function bindAbilitiesClient(tool: Tool): () -> ()
-	if not RunService:IsClient() then
-		error("bindAbilitiesClient() is client only")
-	end
-
-	local parent = tool.Parent
-	local player
-	if parent then
-		if parent:IsA("Backpack") then
-			player = parent.Parent
-		elseif parent:IsA("Model") then
-			player = Players:GetPlayerFromCharacter(parent)
-		end
-	end
-	if not player then
-		error("Player not found")
-	end
-
-	local abilities = ToolFramework.getAbilities(tool)
-
-	-- Bind other abilities FIRST (need attributes to exist)
-	local isDestroyed = false
-	local cleanup
-	for _, abilityName in ipairs(abilities) do
-		local bind = ToolFramework.getAbilityBind(tool, abilityName)
-		if typeof(bind) == "function" then
-			task.spawn(function()
-				cleanup = bind(ToolFramework.getToolContext(tool, abilityName))
-				if isDestroyed == true then
-					cleanup()
-				end
-			end)
-		else
-			error(`Invalid bind for ability "{abilityName}"`)
-		end
-	end
-	
-
-	-- cleanup
-	return function()
-		isDestroyed = true
-		if cleanup then
-			cleanup()
-		end
-	end
-end
-
-local function bindAbilitiesServer(tool: Tool): () -> ()
-	if not RunService:IsServer() then
-		error("bindAbilitiesServer() is server only")
-	end
-	local bindTrove = Trove.new()
-	local abilities = ToolFramework.getAbilities(tool)
-	
-
-	-- Create troves for each ability (cleaned up on cancel/timeout)
-	local abilityTroves = {}
-	local abilityCallbacks = {}
-	for _, abilityName in ipairs(abilities) do
-		abilityTroves[abilityName] = bindTrove:Add(Trove.new())
-
-		local module = ToolFramework.getAbilityModule(tool, abilityName)
-		local abilityServer = require(module.Server)
-		local callbacks
-		if abilityServer.onBind then
-			callbacks = abilityServer.onBind(ToolFramework.getToolContext(tool, abilityName), bindTrove)
-			if callbacks then
-				for key, value in pairs(abilityServer) do
-					if key == "onBind" then continue end
-					if callbacks[key] == nil then
-						callbacks[key] = value
-					end
-				end
-			end
-		end
-		abilityCallbacks[abilityName] = callbacks or abilityServer
-	end
-
-	-- Connect to ToolCommon events
-	local function onUse(clientPlayer: Player, _, abilityName: string, ...: any): ()
-		local callback = abilityCallbacks[abilityName].use
-		if callback then
-			callback(ToolFramework.getToolContext(tool, abilityName), abilityTroves[abilityName], ...)
-		end
-	end
-
-	local function onHit(clientPlayer: Player, _, abilityName: string, hitData: HitData, ...: any): ()
-		local callback = abilityCallbacks[abilityName].hit
-		if callback then
-			callback(ToolFramework.getToolContext(tool, abilityName), abilityTroves[abilityName], hitData, ...)
-		end
-	end
-
-	local function onCancel(_, _, abilityName: string): ()
-		local callback = abilityCallbacks[abilityName].cancel
-		if callback then
-			callback(ToolFramework.getToolContext(tool, abilityName), abilityTroves[abilityName])
-		end
-	end
-
-	bindTrove:Add(ToolFramework.onToolUse(onUse, tool))
-	bindTrove:Add(ToolFramework.onToolHit(onHit, tool))
-	bindTrove:Add(ToolFramework.onToolCancel(onCancel, tool))
-
-	-- Return cleanup function
-	return function()
-		bindTrove:Destroy()
-	end
-end
-
-function ToolFramework.initServer(): ()
+function ToolCommon.initServer(): ()
 	if not RunService:IsServer() then
 		error("initServer() is server-only!")
 	end
@@ -420,7 +323,7 @@ function ToolFramework.initServer(): ()
 	init()
 end
 
-function ToolFramework.initClientAsync(): ()
+function ToolCommon.initClientAsync(): ()
 	if not RunService:IsClient() then
 		error("initClientAsync() is client-only!")
 	end
@@ -437,39 +340,39 @@ function ToolFramework.initClientAsync(): ()
 	init()
 end
 
-function ToolFramework._listenForUseRemote(listener: (player: Player, ability: string) -> ()): ()
+function ToolCommon._listenForUseRemote(listener: (player: Player, ability: string) -> ()): ()
 	if RunService:IsClient() then
-		error("ToolFramework._listenForUseRemote() is server only")
+		error("ToolCommon._listenForUseRemote() is server only")
 	end
 	if not initialized then
-		error("ToolFramework not initialized!")
+		error("ToolCommon not initialized!")
 	end
 	return useRemote.OnServerEvent:Connect(listener)
 end
 
-function ToolFramework._listenForHitRemote(listener: (player: Player, ability: string, hitData: HitData) -> ()): ()
+function ToolCommon._listenForHitRemote(listener: (player: Player, ability: string, hitData: HitData) -> ()): ()
 	if RunService:IsClient() then
-		error("ToolFramework._listenForHitRemote() is server only")
+		error("ToolCommon._listenForHitRemote() is server only")
 	end
 	if not initialized then
-		error("ToolFramework not initialized!")
+		error("ToolCommon not initialized!")
 	end
 	return hitRemote.OnServerEvent:Connect(listener)
 end
 
-function ToolFramework._listenForCancelRemote(listener: (player: Player, tool: Tool, ability: string) -> ()): ()
+function ToolCommon._listenForCancelRemote(listener: (player: Player, tool: Tool, ability: string) -> ()): ()
 	if RunService:IsClient() then
-		error("ToolFramework._listenForCancelRemote() is server only")
+		error("ToolCommon._listenForCancelRemote() is server only")
 	end
 	if not initialized then
-		error("ToolFramework not initialized!")
+		error("ToolCommon not initialized!")
 	end
 	return cancelRemote.OnServerEvent:Connect(listener)
 end
 
 --[=[
 	@function onToolAdded
-	@within ToolFramework
+	@within ToolCommon
 
 	Listens for tools being added to or removed from a player's backpack or character.
 	On the client, it will only listen for tools added to the local player's backpack or character.
@@ -478,7 +381,7 @@ end
 	@param filter (Tool | Filter)? - Filter to use to determine if the tool should be listened for.
 	@return () -> () - Cleanup function
 ]=]
-function ToolFramework.onToolAdded(
+function ToolCommon.onToolAdded(
 	listener: (player: Player, tool: Tool) -> (() -> ())?,
 	filter: (Tool | Filter)?
 ): () -> ()
@@ -541,7 +444,7 @@ end
 
 --[=[
 	@function bindEquip
-	@within ToolFramework
+	@within ToolCommon
 
 	Binds callback to Tool.Equipped.
 	Cleanup happens when the tool is unequipped.
@@ -551,11 +454,11 @@ end
 	@param unequippedCleanup (() -> ())? - Cleanup to run when the tool is unequipped.
 	@return () -> () - Cleanup function.
 ]=]
-function ToolFramework.bindEquip(tool: Tool, callback: () -> ()): RBXScriptConnection
+function ToolCommon.bindEquip(tool: Tool, callback: () -> ()): RBXScriptConnection
 	if not tool:IsDescendantOf(game) then
 		error("Tool has invalid parent")
 	end
-	if ToolFramework.isEquipped(tool) then
+	if ToolCommon.isEquipped(tool) then
 		task.spawn(callback)
 	end
 	return tool.AncestryChanged:Connect(function()
@@ -568,7 +471,7 @@ end
 
 --[=[
 	@function bindUnequipped
-	@within ToolFramework
+	@within ToolCommon
 
 	Binds a callback to Tool.Unequipped event.
 
@@ -576,13 +479,13 @@ end
 	@param callback () -> () - Callback to bind to the Tool.Unequipped event.
 	@return RBXScriptConnection
 ]=]
-function ToolFramework.bindUnequipped(tool: Tool, callback: () -> ()): RBXScriptConnection
+function ToolCommon.bindUnequipped(tool: Tool, callback: () -> ()): RBXScriptConnection
 	return tool.Unequipped:Connect(callback)
 end
 
 --[=[
 	@function bindUse
-	@within ToolFramework
+	@within ToolCommon
 	@server
 
 	Listens for tools being used.
@@ -592,7 +495,7 @@ end
 	@param filter Filter? - The filter to use to determine if the tool should be listened for.
 	@return RBXScriptConnection
 ]=]
-function ToolFramework.bindUse(
+function ToolCommon.bindUse(
 	listener: (player: Player, tool: Tool, ability: string) -> (),
 	filter: (Tool | Filter)?
 ): RBXScriptConnection
@@ -605,7 +508,7 @@ end
 
 --[=[
 	@function bindHit
-	@within ToolFramework
+	@within ToolCommon
 	@server
 
 	Listens for hits on the server.
@@ -615,7 +518,7 @@ end
 	@param filter Filter? - Filter to use to determine if the tool should be listened for.
 	@return RBXScriptConnection
 ]=]
-function ToolFramework.bindHit(
+function ToolCommon.bindHit(
 	listener: (player: Player, tool: Tool, ability: string, hitData: HitData) -> (),
 	filter: (Tool | Filter)?
 ): RBXScriptConnection
@@ -628,7 +531,7 @@ end
 
 --[=[
 	@function bindCancel
-	@within ToolFramework
+	@within ToolCommon
 
 	Binds a callback to Tool canceled event.
 
@@ -636,7 +539,7 @@ end
 	@param filter Filter? -- Filters tools to listen for.
 	@return RBXScriptConnection
 ]=]
-function ToolFramework.bindCancel(
+function ToolCommon.bindCancel(
 	listener: (player: Player, tool: Tool, ability: string) -> (),
 	filter: (Tool | Filter)?
 ): RBXScriptConnection
@@ -649,7 +552,7 @@ end
 
 --[=[
 	@function bindActivated
-	@within ToolFramework
+	@within ToolCommon
 	@client
 
 	Binds a callback to Tool.Activated event and sets the last activated attribute.
@@ -658,7 +561,7 @@ end
 	@param callback (tool: Tool) -> () - The callback to bind to the Tool.Activated event.
 	@return RBXScriptConnection - Cleanup connection.
 ]=]
-function ToolFramework.bindActivated(tool: Tool, callback: (tool: Tool) -> ()): RBXScriptConnection
+function ToolCommon.bindActivated(tool: Tool, callback: (tool: Tool) -> ()): RBXScriptConnection
 	return onActivated:Connect(function(player: Player, _tool: Tool)
 		if _tool == tool then
 			callback(tool)
@@ -668,7 +571,7 @@ end
 
 --[=[
 	@function isActive
-	@within ToolFramework
+	@within ToolCommon
 
 	Checks if the tool is active. Use this after yielding to ensure the tool can still be used.
 
@@ -677,21 +580,22 @@ end
 	@param filter Filter? - Filter to check.
 	@return boolean - Whether the tool is active.
 ]=]
-function ToolFramework.isActive(player: Player, tool: Tool, filter: Filter?): boolean
+function ToolCommon.isActive(player: Player, tool: Tool, filter: Filter?): boolean
 	return checkFilter(player, tool, filter)
 end
 
 --[=[
-	@function getPlayerFromTool
-	@within ToolFramework
+	@function getToolPlayer
+	@within ToolCommon
 
 	Gets the player that owns the tool (i.e. it's in the character or backpack of the player).
 
 	@param tool Tool - Tool to get the player from.
 	@return Player? - Player that is holding the tool.
 ]=]
-function ToolFramework.getPlayerFromTool(tool: Tool): Player?
+function ToolCommon.getToolPlayer(tool: Tool): Player?
 	local parent = tool.Parent
+	if not parent then return end
 	if parent:IsA("Backpack") then
 		return parent.Parent
 	elseif parent:IsA("Model") then
@@ -700,16 +604,23 @@ function ToolFramework.getPlayerFromTool(tool: Tool): Player?
 	return nil
 end
 
+function ToolCommon.getToolContext(tool: Tool, ability: string): ToolContext
+	local char = tool.Parent
+	local player = ToolCommon.getToolPlayer(tool)
+	local humanoid = char and char:FindFirstChildWhichIsA("Humanoid")
+	return ToolContext.new(player, char, humanoid, tool, ability)
+end
+
 --[=[
 	@function isEquipped
-	@within ToolFramework
+	@within ToolCommon
 
 	Checks if a tool is equipped.
 
 	@param tool Tool - Tool to check.
 	@return boolean - Whether the tool is equipped.
 ]=]
-function ToolFramework.isEquipped(tool: Tool): boolean
+function ToolCommon.isEquipped(tool: Tool): boolean
 	if not tool.Parent or tool.Parent:IsA("Backpack") then
 		return false
 	end
@@ -717,9 +628,16 @@ function ToolFramework.isEquipped(tool: Tool): boolean
 	return char and char:IsA("Model") and Players:GetPlayerFromCharacter(char)
 end
 
+function ToolCommon.isEquippedByPlayer(tool: Tool, player: Player): boolean
+	if ToolCommon.getToolPlayer(tool) ~= player then
+		return false
+	end
+	return ToolCommon.isEquipped(tool)
+end
+
 --[=[
 	@function getPlayerEquippedTool
-	@within ToolFramework
+	@within ToolCommon
 
 	Gets the tool that the player has equipped.
 	Returns nil if the player is not alive.
@@ -727,7 +645,7 @@ end
 	@param player Player - Player to get the equipped tool from.
 	@return Tool? - Tool that the player has equipped.
 ]=]
-function ToolFramework.getPlayerEquippedTool(player: Player): Tool?
+function ToolCommon.getPlayerEquippedTool(player: Player): Tool?
 	local char = player.Character
 	local humanoid = char and char:FindFirstChildWhichIsA("Humanoid")
 	if not char or not humanoid or humanoid.Health <= 0 then
@@ -738,7 +656,7 @@ end
 
 --[=[
 	@function playerOwnsTool
-	@within ToolFramework
+	@within ToolCommon
 
 	Returns true if a player owns a tool.
 
@@ -746,7 +664,7 @@ end
 	@param tool Tool - Tool to check.
 	@return boolean - Whether the player owns the tool.
 ]=]
-function ToolFramework.playerOwnsTool(player: Player, tool: Tool): boolean
+function ToolCommon.playerOwnsTool(player: Player, tool: Tool): boolean
 	if not tool.Parent then
 		return false
 	end
@@ -758,38 +676,38 @@ end
 
 --[=[
 	@function registerUse
-	@within ToolFramework
+	@within ToolCommon
 
 	Registers a tool being used on the server.
 	Ignores if the tool is on cooldown.
 
 	@param ability string - Ability to register.
 ]=]
-function ToolFramework.registerUse(ability: string): boolean
+function ToolCommon.registerUse(ability: string): boolean
 	if RunService:IsServer() then
 		error("Cannot use registerUse() on the server")
 	end
 	if typeof(ability) ~= "string" then
 		error("Invalid parameter #1: 'string' expected, got " .. typeof(ability))
 	end
-	local tool = ToolFramework.getPlayerEquippedTool(Players.LocalPlayer)
-	if not tool or not ToolFramework.canUse(tool, ability) then
+	local tool = ToolCommon.getPlayerEquippedTool(Players.LocalPlayer)
+	if not tool or not ToolCommon.canUse(tool, ability) then
 		return false
 	end
 	local t = workspace:GetServerTimeNow()
-	ToolFramework.setAbilityAttribute(tool, ability, ToolFramework.ATTRIBUTES.LAST_USE, t)
-	ToolFramework.setAbilityAttribute(tool, ability, ToolFramework.ATTRIBUTES.USE_HITS, 0)
+	ToolCommon.setAbilityAttribute(tool, ability, ToolCommon.ATTRIBUTES.LAST_USE, t)
+	ToolCommon.setAbilityAttribute(tool, ability, ToolCommon.ATTRIBUTES.USE_HITS, 0)
 	fireRemote(useRemote, ability)
 	onUse:Fire(Players.LocalPlayer, tool, ability)
 	return true
 end
 
-function ToolFramework.cancelUse(player: Player, tool: Tool, ability: string): ()
-	if not ToolFramework.hasAbility(tool, ability) then
+function ToolCommon.cancelUse(player: Player, tool: Tool, ability: string): ()
+	if not ToolCommon.hasAbility(tool, ability) then
 		return
 	end
 	local now = workspace:GetServerTimeNow()
-	ToolFramework.setAbilityAttribute(tool, ability, ToolFramework.ATTRIBUTES.USE_CANCELED, now)
+	ToolCommon.setAbilityAttribute(tool, ability, ToolCommon.ATTRIBUTES.USE_CANCELED, now)
 	if RunService:IsClient() then
 		fireRemote(cancelRemote, tool, ability)
 	end
@@ -798,16 +716,16 @@ end
 
 --[=[
 	@function registerHit
-	@within ToolFramework
+	@within ToolCommon
 	@client
 
 	Registers a hit on the server.
 
 	@param hitPart BasePart - Part that was hit.
 ]=]
-function ToolFramework.registerHit(ability: string, hitPart: BasePart | RaycastResult): ()
+function ToolCommon.registerHit(ability: string, hitPart: BasePart | RaycastResult): ()
 	if RunService:IsServer() then
-		error("ToolFramework.registerHit() is client only")
+		error("ToolCommon.registerHit() is client only")
 	end
 	local hitData
 	if typeof(hitPart) == "Instance" then
@@ -823,13 +741,13 @@ function ToolFramework.registerHit(ability: string, hitPart: BasePart | RaycastR
 		}
 	end
 	fireRemote(hitRemote, ability, hitData)
-	local tool = ToolFramework.getPlayerEquippedTool(Players.LocalPlayer)
+	local tool = ToolCommon.getPlayerEquippedTool(Players.LocalPlayer)
 	onHit:Fire(Players.LocalPlayer, tool, ability, hitData)
 end
 
 --[=[
 	@function canHit
-	@within ToolFramework
+	@within ToolCommon
 
 	Checks if the tool is currently being used.
 
@@ -837,55 +755,55 @@ end
 	@param ability string - Ability to check the use for.
 	@return boolean - Whether the tool is being used.
 ]=]
-function ToolFramework.canHit(tool: Tool, ability: string): boolean
-	if not ToolFramework.hasAbility(tool, ability) then
+function ToolCommon.canHit(tool: Tool, ability: string): boolean
+	if not ToolCommon.hasAbility(tool, ability) then
 		if RunService:IsStudio() then
 			warn("Tool does not have ability: " .. ability)
 		end
 		return false
 	end
 	local t = workspace:GetServerTimeNow()
-	local lastUse = ToolFramework.getLastUse(tool, ability)
+	local lastUse = ToolCommon.getLastUse(tool, ability)
 	if not lastUse then
 		return false
 	end
-	local useDuration = ToolFramework.getUseDuration(tool, ability)
-	local useMaxHits = ToolFramework.getUseMaxHits(tool, ability)
-	local useHits = ToolFramework.getUseHits(tool, ability)
+	local useDuration = ToolCommon.getUseDuration(tool, ability)
+	local useMaxHits = ToolCommon.getUseMaxHits(tool, ability)
+	local useHits = ToolCommon.getUseHits(tool, ability)
 	return t - lastUse < useDuration and useHits < useMaxHits
 end
 
-function ToolFramework.canUse(tool: Tool, ability: string): boolean
+function ToolCommon.canUse(tool: Tool, ability: string): boolean
 	local char = tool.Parent
 	if not char then
 		return false
 	end
-	if not ToolFramework.hasAbility(tool, ability) then
+	if not ToolCommon.hasAbility(tool, ability) then
 		return false
 	end
-	return not ToolFramework.isOnCooldown(tool, ability)
+	return not ToolCommon.isOnCooldown(tool, ability)
 end
 
-function ToolFramework.isUsing(tool: Tool, ability: string): boolean
-	if not ToolFramework.hasAbility(tool, ability) then
+function ToolCommon.isUsing(tool: Tool, ability: string): boolean
+	if not ToolCommon.hasAbility(tool, ability) then
 		return false
 	end
 	local t = workspace:GetServerTimeNow()
-	local lastUse = ToolFramework.getLastUse(tool, ability)
-	local lastCancel = ToolFramework.getLastCancel(tool, ability)
+	local lastUse = ToolCommon.getLastUse(tool, ability)
+	local lastCancel = ToolCommon.getLastCancel(tool, ability)
 	if not lastUse or lastCancel > lastUse then
 		return false
 	end
-	local useDuration = ToolFramework.getUseDuration(tool, ability)
+	local useDuration = ToolCommon.getUseDuration(tool, ability)
 	return t - lastUse < useDuration
 end
 
 
 
-function ToolFramework.hasActiveAbility(tool: Tool, ignoreAbility: string?): boolean
-	local abilities = ToolFramework.getAbilities(tool)
+function ToolCommon.hasActiveAbility(tool: Tool, ignoreAbility: string?): boolean
+	local abilities = ToolCommon.getAbilities(tool)
 	for _, ability in ipairs(abilities) do
-		if ability ~= ignoreAbility and ToolFramework.isUsing(tool, ability) then
+		if ability ~= ignoreAbility and ToolCommon.isUsing(tool, ability) then
 			return true
 		end
 	end
@@ -902,13 +820,13 @@ end
 	@param ability string - Ability to check the cooldown for.
 	@return boolean - Whether the tool is on cooldown.
 ]=]
-function ToolFramework.isOnCooldown(tool: Tool, ability: string): boolean
+function ToolCommon.isOnCooldown(tool: Tool, ability: string): boolean
 	local t = workspace:GetServerTimeNow()
-	local lastUse = ToolFramework.getLastUse(tool, ability)
+	local lastUse = ToolCommon.getLastUse(tool, ability)
 	if not lastUse then
 		return false
 	end
-	local useCooldown = ToolFramework.getUseCooldown(tool, ability)
+	local useCooldown = ToolCommon.getUseCooldown(tool, ability)
 	return t - lastUse < useCooldown
 end
 
@@ -922,48 +840,48 @@ end
 	@param filter (Tool | Filter)? - Filter to check.
 	@return boolean
 ]=]
-function ToolFramework.checkFilter(tool: Tool, filter: (Tool | Filter)?): boolean
-	local player = ToolFramework.getToolPlayer(tool)
+function ToolCommon.checkFilter(tool: Tool, filter: (Tool | Filter)?): boolean
+	local player = ToolCommon.getToolPlayer(tool)
 	if not player then
 		return false
 	end
 	return checkFilter(player, tool, filter)
 end
 
-function ToolFramework.getUseDuration(tool: Tool, ability: string): number
-	local config = ToolFramework.getAbilityConfig(tool, ability)
+function ToolCommon.getUseDuration(tool: Tool, ability: string): number
+	local config = ToolCommon.getAbilityConfig(tool, ability)
 	return config.useDuration or math.huge
 end
 
-function ToolFramework.getUseCooldown(tool: Tool, ability: string): number
-	local config = ToolFramework.getAbilityConfig(tool, ability)
+function ToolCommon.getUseCooldown(tool: Tool, ability: string): number
+	local config = ToolCommon.getAbilityConfig(tool, ability)
 	return config.useCooldown or 0
 end
 
-function ToolFramework.getUseMaxHits(tool: Tool, ability: string): number
-	local config = ToolFramework.getAbilityConfig(tool, ability)
+function ToolCommon.getUseMaxHits(tool: Tool, ability: string): number
+	local config = ToolCommon.getAbilityConfig(tool, ability)
 	return config.useMaxHits or math.huge
 end
 
-function ToolFramework.getRange(tool: Tool, ability: string): number
-	local config = ToolFramework.getAbilityConfig(tool, ability)
+function ToolCommon.getRange(tool: Tool, ability: string): number
+	local config = ToolCommon.getAbilityConfig(tool, ability)
 	return config.range or math.huge
 end
 
-function ToolFramework.getUseHits(tool: Tool, ability: string): number
-	return ToolFramework.getAbilityAttribute(tool, ability, ToolFramework.ATTRIBUTES.USE_HITS) or 0
+function ToolCommon.getUseHits(tool: Tool, ability: string): number
+	return ToolCommon.getAbilityAttribute(tool, ability, ToolCommon.ATTRIBUTES.USE_HITS) or 0
 end
 
-function ToolFramework.getLastUse(tool: Tool, ability: string): number?
-	return ToolFramework.getAbilityAttribute(tool, ability, ToolFramework.ATTRIBUTES.LAST_USE)
+function ToolCommon.getLastUse(tool: Tool, ability: string): number?
+	return ToolCommon.getAbilityAttribute(tool, ability, ToolCommon.ATTRIBUTES.LAST_USE)
 end
 
-function ToolFramework.getLastCancel(tool: Tool, ability: string): number?
-	return ToolFramework.getAbilityAttribute(tool, ability, ToolFramework.ATTRIBUTES.USE_CANCELED) or -math.huge
+function ToolCommon.getLastCancel(tool: Tool, ability: string): number?
+	return ToolCommon.getAbilityAttribute(tool, ability, ToolCommon.ATTRIBUTES.USE_CANCELED) or -math.huge
 end
 
-function ToolFramework.getLastActivated(tool: Tool, ability: string): number
-	return ToolFramework.getAbilityAttribute(tool, ability, ToolFramework.ATTRIBUTES.LAST_ACTIVATED) or 0
+function ToolCommon.getLastActivated(tool: Tool, ability: string): number
+	return ToolCommon.getAbilityAttribute(tool, ability, ToolCommon.ATTRIBUTES.LAST_ACTIVATED) or 0
 end
 
 --[=[
@@ -974,7 +892,7 @@ end
 	@param tool Tool -- Tool to add abilities to.
 	@param abilities { AbilityModule } -- Ability modules to add.
 ]=]
-function ToolFramework.addAbilities(tool: Tool, abilities: { [string]: AbilityModule }): ()
+function ToolCommon.addAbilities(tool: Tool, abilities: { [string]: AbilityModule }): ()
 	local abilitiesFolder = tool:FindFirstChild("Abilities")
 	if not abilitiesFolder then
 		abilitiesFolder = Instance.new("Folder")
@@ -989,7 +907,7 @@ function ToolFramework.addAbilities(tool: Tool, abilities: { [string]: AbilityMo
 	abilitiesFolder.Parent = tool
 end
 
-function ToolFramework.getAbilities(tool: Tool): { string }
+function ToolCommon.getAbilities(tool: Tool): { string }
 	local abilitiesFolder = tool:FindFirstChild("Abilities")
 	if not abilitiesFolder then
 		return {}
@@ -1001,7 +919,7 @@ function ToolFramework.getAbilities(tool: Tool): { string }
 	return abilities
 end
 
-function ToolFramework.getAbilityObject(tool: Tool, ability: string): ObjectValue
+function ToolCommon.getAbilityObject(tool: Tool, ability: string): ObjectValue
 	local abilitiesFolder = tool:FindFirstChild("Abilities")
 	if not abilitiesFolder then
 		error("Ability folder not found")
@@ -1013,15 +931,15 @@ function ToolFramework.getAbilityObject(tool: Tool, ability: string): ObjectValu
 	return abilityFolder
 end
 
-function ToolFramework.getAbilityModule(tool: Tool, ability: string): ModuleScript
-	local module = ToolFramework.getAbilityObject(tool, ability).Value
+function ToolCommon.getAbilityModule(tool: Tool, ability: string): ModuleScript
+	local module = ToolCommon.getAbilityObject(tool, ability).Value
 	if not module:IsA("ModuleScript") then
 		error(`Invalid Ability Value: '{ability}'.Value is not a ModuleScript`)
 	end
 	return module
 end
 
-function ToolFramework.getAbilityConfig(tool: Tool, ability: string): AbilityConfig
+function ToolCommon.getAbilityConfig(tool: Tool, ability: string): AbilityConfig
 	local abilityFolder = tool:FindFirstChild("Abilities")
 	local objectValue = abilityFolder and abilityFolder:FindFirstChild(ability)
 	if not objectValue then
@@ -1031,111 +949,120 @@ function ToolFramework.getAbilityConfig(tool: Tool, ability: string): AbilityCon
 	if typeof(module) ~= "Instance" or not module:IsA("ModuleScript") then
 		error(`Invalid Ability Value: '{ability}'.Value is not a ModuleScript`)
 	end
-	return require(module).config
+	return require(module).getConfig()
 end
 
-function ToolFramework.getAbilityBind(tool: Tool, ability: string): (context: ToolContext) -> (() -> ())?
-	local module = ToolFramework.getAbilityModule(tool, ability)
+function ToolCommon.getAbilityBind(tool: Tool, ability: string): (context: ToolContext) -> (() -> ())?
+	local module = ToolCommon.getAbilityModule(tool, ability)
 	return require(module).bind
 end
 
-function ToolFramework.getAbilityAttribute(tool: Tool, ability: string, attribute: string): any
+function ToolCommon.getAbilityAttribute(tool: Tool, ability: string, attribute: string): any
 	-- return tool:GetAttribute(`ability_{ability}_{attribute}`)
-	local object = ToolFramework.getAbilityObject(tool, ability)
+	local object = ToolCommon.getAbilityObject(tool, ability)
 	return object:GetAttribute(attribute)
 end
 
-function ToolFramework.setAbilityAttribute(tool: Tool, ability: string, attribute: string, value: any): ()
+function ToolCommon.setAbilityAttribute(tool: Tool, ability: string, attribute: string, value: any): ()
 	-- tool:SetAttribute(`ability_{ability}_{attribute}`, value)
-	local object = ToolFramework.getAbilityObject(tool, ability)
+	local object = ToolCommon.getAbilityObject(tool, ability)
 	object:SetAttribute(attribute, value)
 end
 
-function ToolFramework.clearAbilityAttributes(tool: Tool, ability: string): ()
-	local object = ToolFramework.getAbilityObject(tool, ability)
+function ToolCommon.clearAbilityAttributes(tool: Tool, ability: string): ()
+	local object = ToolCommon.getAbilityObject(tool, ability)
 	for key in pairs(object:GetAttributes()) do
 		object:SetAttribute(key, nil)
 	end
 end
 
-function ToolFramework.observeAbilityAttribute(
+function ToolCommon.observeAbilityAttribute(
 	tool: Tool,
 	ability: string,
 	attribute: string,
 	observer: (value: any) -> ()
 ): RBXScriptConnection
-	task.spawn(observer, ToolFramework.getAbilityAttribute(tool, ability, attribute))
+	task.spawn(observer, ToolCommon.getAbilityAttribute(tool, ability, attribute))
 	return tool:GetAttributeChangedSignal(`ability_{ability}_{attribute}`):Connect(function()
-		observer(ToolFramework.getAbilityAttribute(tool, ability, attribute))
+		observer(ToolCommon.getAbilityAttribute(tool, ability, attribute))
 	end)
 end
 
-function ToolFramework.hasAbility(tool: Tool, ability: string): boolean
-	return pcall(ToolFramework.getAbilityModule, tool, ability) == true
-end
-
-function ToolFramework.bindAbilities(tool: Tool): () -> ()
-	if RunService:IsClient() then
-		return bindAbilitiesClient(tool)
+function ToolCommon.makeSimpleAbilityBind(
+	tool: Tool,
+	id: string,
+	onBind: (context: ToolContext, bindTrove: Trove.Trove) -> AbilityBindCallback,
+	config: SimpleBindConfig?
+): () -> ()
+	if not RunService:IsClient() then
+		error("makeSimpleAbilityBind() is client-only!")
 	end
-	return bindAbilitiesServer(tool)
+	local _config = config or {}
+	local bindTrove = Trove.new()
+	local callbackTrove = bindTrove:Add(Trove.new())
+	local callback = onBind(ToolCommon.getToolContext(tool, id), bindTrove)
+	ContextActionService:BindAction(id, function(_, inputState, inputObject)
+		-- Ignore if game processed the input (e.g., typing in chat)
+		if inputObject and inputObject.UserInputState ~= Enum.UserInputState.None then
+			if game:GetService("UserInputService"):GetFocusedTextBox() then
+				return
+			end
+		end
+		callback(ToolCommon.getToolContext(tool, id), callbackTrove, inputState, inputObject)
+	end, true, table.unpack(_config.Controls))
+
+	bindTrove:Connect(UserInputService.InputEnded, function(input: InputObject, gameProcessed: boolean)
+		-- Ignore if game processed the input (e.g., typing in chat)
+		if gameProcessed then
+			return
+		end
+
+		local bindControls = _config.Controls
+		if table.find(bindControls, input.KeyCode) ~= nil then
+			task.spawn(
+				callback,
+				ToolCommon.getToolContext(tool, id),
+				callbackTrove,
+				input.UserInputState,
+				input
+			)
+		end
+	end)
+	return function()
+		bindTrove:Destroy()
+		ContextActionService:UnbindAction(id)
+	end
 end
 
+function ToolCommon.defineAbility(ability: Ability): Ability
+	Assert.errorPrefix("Invalid Ability.bind: ", Assert.isValid(ability.bind, "function"))
+	return ability
+end
 
--- local function bindClient(): ()
--- 	if typeof(bind) == "table" and bind.config and (bind.callback or bind.onBind) then
--- 		local bindConfig = bind.config
--- 		if bind.onBind then
--- 			bind.callback = bind.onBind(ToolFramework.getToolContext(tool, abilityName), bindTrove)
--- 		end
--- 		local callbackTrove = bindTrove:Add(Trove.new())
--- 		callbackTroves[abilityName] = callbackTrove
--- 		ContextActionService:BindAction(bindConfig.name, function(_, inputState, inputObject)
--- 			-- Ignore if game processed the input (e.g., typing in chat)
--- 			if inputObject and inputObject.UserInputState ~= Enum.UserInputState.None then
--- 				if game:GetService("UserInputService"):GetFocusedTextBox() then
--- 					return
--- 				end
--- 			end
--- 			bind.callback(ToolFramework.getToolContext(tool, abilityName), callbackTrove, inputState, inputObject)
--- 		end, true, table.unpack(bindConfig.controls))
--- 		bindTrove:Add(function()
--- 			ContextActionService:UnbindAction(bindConfig.name)
--- 		end)
--- 	end
--- 	bindTrove:Add(UserInputService.InputEnded:Connect(function(input: InputObject, gameProcessed: boolean)
--- 		-- Ignore if game processed the input (e.g., typing in chat)
--- 		if gameProcessed then
--- 			return
--- 		end
--- 
--- 		for _, abilityName in ipairs(abilities) do
--- 			local bind = ToolFramework.getAbilityBind(tool, abilityName)
--- 			if typeof(bind) == "table" and bind.config and bind.callback then
--- 				local callbackTrove = callbackTroves[abilityName]
--- 				local bindControls = bind.config.controls
--- 				if table.find(bindControls, input.KeyCode) ~= nil then
--- 					task.spawn(
--- 						bind.callback,
--- 						ToolFramework.getToolContext(tool, abilityName),
--- 						callbackTrove,
--- 						input.UserInputState,
--- 						input
--- 					)
--- 				end
--- 			end
--- 		end
--- 	end))
--- end
+function ToolCommon.defineAbilityServer(abilityServer: AbilityServer): AbilityServer
+	Assert.errorPrefix("Invalid AbilityServer.onBind: ", Assert.isValid(abilityServer.onBind, "nil", "function"))
+	Assert.errorPrefix("Invalid AbilityServer.use: ", Assert.isValid(abilityServer.use, "nil", "function"))
+	Assert.errorPrefix("Invalid AbilityServer.hit: ", Assert.isValid(abilityServer.onBind, "nil", "function"))
+	Assert.errorPrefix("Invalid AbilityServer.cancel: ", Assert.isValid(abilityServer.cancel, "nil", "function"))
+	return abilityServer
+end
 
-ToolFramework.ATTRIBUTES = {}
-ToolFramework.ATTRIBUTES.LAST_USE = "last_use"
-ToolFramework.ATTRIBUTES.LAST_ACTIVATED = "last_activated"
-ToolFramework.ATTRIBUTES.USE_HITS = "use_hits"
-ToolFramework.ATTRIBUTES.USE_CANCELED = "use_canceled"
-ToolFramework.Events = {
+function ToolCommon.defineAbilityConfig(abilityConfig: AbilityConfig): AbilityConfig
+	Assert.errorPrefix("Invalid AbilityConfig.UseMaxHits: ", Assert.isValid(abilityConfig.UseMaxHits, "nil", "function"))
+	Assert.errorPrefix("Invalid AbilityConfig.UseCooldown: ", Assert.isValid(abilityConfig.UseCooldown, "nil", "function"))
+	Assert.errorPrefix("Invalid AbilityConfig.UseDuration: ", Assert.isValid(abilityConfig.UseDuration, "nil", "function"))
+	Assert.errorPrefix("Invalid AbilityConfig.Range: ", Assert.isValid(abilityConfig.Range, "nil", "function"))
+	return abilityConfig
+end
+
+ToolCommon.ATTRIBUTES = {}
+ToolCommon.ATTRIBUTES.LAST_USE = "last_use"
+ToolCommon.ATTRIBUTES.LAST_ACTIVATED = "last_activated"
+ToolCommon.ATTRIBUTES.USE_HITS = "use_hits"
+ToolCommon.ATTRIBUTES.USE_CANCELED = "use_canceled"
+ToolCommon.Events = {
 	OnUse = onUse,
 	OnHit = onHit,
 	OnCancel = onCancel,
 }
-return ToolFramework
+return ToolCommon
