@@ -40,10 +40,10 @@ export type DamageInfo = {
 }
 export type AbilityConfig = {
 	[any]: any,
-	useMaxHits: number?,
-	useCooldown: number?,
-	useDuration: number?,
-	range: number?,
+	UseMaxHits: number?,
+	UseCooldown: number?,
+	UseDuration: number?,
+	Range: number?,
 }
 export type AbilityBindCallback = (
 	context: ToolContext,
@@ -785,9 +785,6 @@ function ToolCommon.canUse(tool: Tool, ability: string): boolean
 end
 
 function ToolCommon.isUsing(tool: Tool, ability: string): boolean
-	if not ToolCommon.hasAbility(tool, ability) then
-		return false
-	end
 	local t = workspace:GetServerTimeNow()
 	local lastUse = ToolCommon.getLastUse(tool, ability)
 	local lastCancel = ToolCommon.getLastCancel(tool, ability)
@@ -810,6 +807,16 @@ function ToolCommon.hasActiveAbility(tool: Tool, ignoreAbility: string?): boolea
 	return false
 end
 
+function ToolCommon.getCooldown(tool: Tool, ability: string): number
+	local t = workspace:GetServerTimeNow()
+	local lastUse = ToolCommon.getLastUse(tool, ability)
+	if not lastUse then
+		return 0
+	end
+	local useCooldown = ToolCommon.getUseCooldown(tool, ability)
+	return useCooldown - t + lastUse
+end
+
 --[=[
 	@function isOnCooldown
 	@within ToolCommon
@@ -821,13 +828,8 @@ end
 	@return boolean - Whether the tool is on cooldown.
 ]=]
 function ToolCommon.isOnCooldown(tool: Tool, ability: string): boolean
-	local t = workspace:GetServerTimeNow()
-	local lastUse = ToolCommon.getLastUse(tool, ability)
-	if not lastUse then
-		return false
-	end
-	local useCooldown = ToolCommon.getUseCooldown(tool, ability)
-	return t - lastUse < useCooldown
+	local cooldown = ToolCommon.getCooldown(tool, ability)
+	return cooldown > 0
 end
 
 --[=[
@@ -880,8 +882,8 @@ function ToolCommon.getLastCancel(tool: Tool, ability: string): number?
 	return ToolCommon.getAbilityAttribute(tool, ability, ToolCommon.ATTRIBUTES.USE_CANCELED) or -math.huge
 end
 
-function ToolCommon.getLastActivated(tool: Tool, ability: string): number
-	return ToolCommon.getAbilityAttribute(tool, ability, ToolCommon.ATTRIBUTES.LAST_ACTIVATED) or 0
+function ToolCommon.getLastActivated(tool: Tool): number
+	return (tool:GetAttribute(ToolCommon.ATTRIBUTES.LAST_ACTIVATED) :: number) or 0
 end
 
 --[=[
@@ -958,15 +960,11 @@ function ToolCommon.getAbilityBind(tool: Tool, ability: string): (context: ToolC
 end
 
 function ToolCommon.getAbilityAttribute(tool: Tool, ability: string, attribute: string): any
-	-- return tool:GetAttribute(`ability_{ability}_{attribute}`)
-	local object = ToolCommon.getAbilityObject(tool, ability)
-	return object:GetAttribute(attribute)
+	return tool:GetAttribute(`ability_{ability}_{attribute}`)
 end
 
 function ToolCommon.setAbilityAttribute(tool: Tool, ability: string, attribute: string, value: any): ()
-	-- tool:SetAttribute(`ability_{ability}_{attribute}`, value)
-	local object = ToolCommon.getAbilityObject(tool, ability)
-	object:SetAttribute(attribute, value)
+	tool:SetAttribute(`ability_{ability}_{attribute}`, value)
 end
 
 function ToolCommon.clearAbilityAttributes(tool: Tool, ability: string): ()
@@ -1053,6 +1051,18 @@ function ToolCommon.defineAbilityConfig(abilityConfig: AbilityConfig): AbilityCo
 	Assert.errorPrefix("Invalid AbilityConfig.UseDuration: ", Assert.isValid(abilityConfig.UseDuration, "nil", "function"))
 	Assert.errorPrefix("Invalid AbilityConfig.Range: ", Assert.isValid(abilityConfig.Range, "nil", "function"))
 	return abilityConfig
+end
+
+function ToolCommon.fireUseRemote(...): ()
+	fireRemote(useRemote, ...)
+end
+
+function ToolCommon.fireHitRemote(...): ()
+	fireRemote(hitRemote, ...)
+end
+
+function ToolCommon.fireCancelRemote(...): ()
+	fireRemote(cancelRemote, ...)
 end
 
 ToolCommon.ATTRIBUTES = {}
