@@ -36,6 +36,7 @@ function Tool.new(tool: Tool)
 	end)
 	return self
 end
+export type CustomTool = typeof(Tool.new(...))
 
 function Tool.fromInstance(instance: Instance)
 	return tools[instance]

@@ -703,9 +703,6 @@ function ToolCommon.registerUse(ability: string): boolean
 end
 
 function ToolCommon.cancelUse(player: Player, tool: Tool, ability: string): ()
-	if not ToolCommon.hasAbility(tool, ability) then
-		return
-	end
 	local now = workspace:GetServerTimeNow()
 	ToolCommon.setAbilityAttribute(tool, ability, ToolCommon.ATTRIBUTES.USE_CANCELED, now)
 	if RunService:IsClient() then
@@ -756,12 +753,6 @@ end
 	@return boolean - Whether the tool is being used.
 ]=]
 function ToolCommon.canHit(tool: Tool, ability: string): boolean
-	if not ToolCommon.hasAbility(tool, ability) then
-		if RunService:IsStudio() then
-			warn("Tool does not have ability: " .. ability)
-		end
-		return false
-	end
 	local t = workspace:GetServerTimeNow()
 	local lastUse = ToolCommon.getLastUse(tool, ability)
 	if not lastUse then
@@ -776,9 +767,6 @@ end
 function ToolCommon.canUse(tool: Tool, ability: string): boolean
 	local char = tool.Parent
 	if not char then
-		return false
-	end
-	if not ToolCommon.hasAbility(tool, ability) then
 		return false
 	end
 	return not ToolCommon.isOnCooldown(tool, ability)
