@@ -403,4 +403,12 @@ function Tool.DoCooldown(self: CustomTool, abilityId: string): ()
 	ToolAbility.setAbilityAttribute(self.Tool, abilityId, ToolAbility.Attributes.LastCooldown, workspace:GetServerTimeNow())
 end
 
+function Tool.SetAttribute(self: CustomTool, key: string, value: any): ()
+	self.Tool:SetAttribute(key, value)
+end
+
+function Tool.GetAttribute(self: CustomTool, key: string): any
+	return self.Tool:GetAttribute(key)
+end
+
 return Tool
