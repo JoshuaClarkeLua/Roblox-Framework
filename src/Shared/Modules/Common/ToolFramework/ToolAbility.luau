@@ -35,5 +35,6 @@ ToolAbility.Attributes = {
 	LastUse = "LastUse",
 	UseHits = "UseHits",
 	UseCancelled = "UseCancelled",
+	LastCooldown = "LastCooldown",
 }
 return ToolAbility

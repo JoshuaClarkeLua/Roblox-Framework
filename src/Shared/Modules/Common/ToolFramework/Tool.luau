@@ -22,8 +22,8 @@ export type AbilityConfig = {
 	UseDuration: number?,
 	Range: number?,
 }
-export type Ability = {
-	getConfig: () -> AbilityConfig,
+export type AbilityClient = {
+	config: AbilityConfig,
 	bind: (tool: CustomTool, abilityId: string) -> (() -> ())?,
 }
 export type AbilityServerCallbacks = {
@@ -32,7 +32,6 @@ export type AbilityServerCallbacks = {
 	cancel: ((tool: CustomTool, abilityId: string, trove: any) -> ())?,
 }
 export type AbilityServer = AbilityServerCallbacks & {
-	getConfig: () -> AbilityConfig,
 	onBind: ((tool: CustomTool, abilityId: string, bindTrove: Trove.Trove) -> AbilityServerCallbacks?)?,
 }
 
@@ -95,7 +94,7 @@ function Tool.GetOwner(self: CustomTool): Player
 end
 
 --ABILITIES------------------------------------------
-function Tool.SetAbilityServer(self: CustomTool, abilityId: string, config: AbilityConfig, abilityServer: AbilityServer)
+function Tool.BindServer(self: CustomTool, abilityId: string, config: AbilityConfig, bindServer: AbilityServer)
 	if not RunService:IsServer() then
 		error("bindToolAbilityServer() is server only")
 	end
@@ -105,10 +104,10 @@ function Tool.SetAbilityServer(self: CustomTool, abilityId: string, config: Abil
 	local bindTrove = Trove.new()
 	local abilityTrove = bindTrove:Add(Trove.new())
 	local callbacks
-	if abilityServer.onBind then
-		callbacks = abilityServer.onBind(self, abilityId, bindTrove)
+	if bindServer.onBind then
+		callbacks = bindServer.onBind(self, abilityId, bindTrove)
 		if callbacks then
-			for key, value in pairs(abilityServer) do
+			for key, value in pairs(bindServer) do
 				if key == "onBind" then continue end
 				if callbacks[key] == nil then
 					callbacks[key] = value
@@ -116,7 +115,7 @@ function Tool.SetAbilityServer(self: CustomTool, abilityId: string, config: Abil
 			end
 		end
 	end
-	local abilityCallback = callbacks or abilityServer
+	local abilityCallback = callbacks or bindServer
 
 	local function onUse(clientPlayer: Player, _, abilityId: string, ...: any): ()
 		local callback = abilityCallback.use
@@ -157,12 +156,12 @@ function Tool.SetAbilityServer(self: CustomTool, abilityId: string, config: Abil
 	end
 end
 
-function Tool.SetAbilityClient(self: CustomTool, abilityId: string, config: AbilityConfig, ability: Ability)
+function Tool.BindClient(self: CustomTool, abilityId: string, config: AbilityConfig, bind: AbilityClient)
 	if not RunService:IsClient() then
 		error("bindToolAbilityClient() is client only")
 	end
-	if ability.bind == nil or typeof(ability.bind) ~= "function" then
-		error(`Invalid Ability.bind: 'function' expected, got '{typeof(ability.bind)}'`)
+	if bind.bind == nil or typeof(bind.bind) ~= "function" then
+		error(`Invalid AbilityClient.bind: 'function' expected, got '{typeof(bind.bind)}'`)
 	end
 	
 	self:RemoveAbility(abilityId)
@@ -184,7 +183,7 @@ function Tool.SetAbilityClient(self: CustomTool, abilityId: string, config: Abil
 	local unbound = false
 	local cleanup
 	task.spawn(function()
-		cleanup = ability.bind(self, abilityId)
+		cleanup = bind.bind(self, abilityId)
 		if unbound == true then
 			cleanup()
 		end
@@ -265,13 +264,13 @@ function Tool.GetCooldown(self: CustomTool, abilityId: string): number
 	if not self:HasAbility(abilityId) then
 		error(`Ability '{abilityId}' does not exist`)
 	end
-	local lastUse = self:GetLastUseTime(abilityId)
-	if not lastUse then
+	local lastCooldown = ToolAbility.getAbilityAttribute(self.Tool, abilityId, ToolAbility.Attributes.LastCooldown)
+	if not lastCooldown then
 		return 0
 	end
 	local now = workspace:GetServerTimeNow()
 	local useCooldown = self:GetUseCooldown(abilityId)
-	return useCooldown - now + lastUse
+	return useCooldown - now + lastCooldown
 end
 
 function Tool.HasCooldown(self: CustomTool, abilityId: string): boolean
@@ -330,13 +329,6 @@ function Tool.GetLastCancelTime(self: CustomTool, abilityId: string): number?
 	return ToolAbility.getAbilityAttribute(self.Tool, abilityId, ToolAbility.Attributes.UseCancelled) or -math.huge
 end
 
-function Tool.CanUse(self: CustomTool, abilityId: string): boolean
-	if not self:HasAbility(abilityId) then
-		error(`Ability '{abilityId}' does not exist`)
-	end
-	return not self:HasCooldown(abilityId)
-end
-
 function Tool.CanHit(self: CustomTool, abilityId: string): boolean
 	if not self:HasAbility(abilityId) then
 		error(`Ability '{abilityId}' does not exist`)
@@ -353,50 +345,46 @@ function Tool.CanHit(self: CustomTool, abilityId: string): boolean
 end
 
 function Tool.RegisterUse(self: CustomTool, abilityId: string): ()
-	if not RunService:IsClient() then
-		error("RegisterUse() is client-only")
-	end
 	if not self:HasAbility(abilityId) then
 		error(`Ability '{abilityId}' does not exist`)
 	end
 	if not self:IsEquipped() then
 		error("Tool must be equipped when calling RegisterUse()")
 	end
-	local tool = ToolCommon.getPlayerEquippedTool(Players.LocalPlayer)
-	if not tool or not self:CanUse(abilityId) then
-		return false
-	end
 	local t = workspace:GetServerTimeNow()
-	ToolAbility.setAbilityAttribute(tool, abilityId, ToolAbility.Attributes.LastUse, t)
-	ToolAbility.setAbilityAttribute(tool, abilityId, ToolAbility.Attributes.UseHits, 0)
-	ToolNetwork.fireUse(self:GetOwner(), tool, abilityId)
+	ToolAbility.setAbilityAttribute(self.Tool, abilityId, ToolAbility.Attributes.LastUse, t)
+	ToolAbility.setAbilityAttribute(self.Tool, abilityId, ToolAbility.Attributes.UseHits, 0)
+	if RunService:IsClient() then
+		ToolNetwork.fireUse(self:GetOwner(), self.Tool, abilityId)
+	end
 	return true
 end
 
 function Tool.RegisterHit(self: CustomTool, abilityId: string, hit: BasePart | RaycastResult): ()
-	if not RunService:IsClient() then
-		error("RegisterHit() is client-only")
-	end
 	if not self:HasAbility(abilityId) then
 		error(`Ability '{abilityId}' does not exist`)
 	end
 	if not self:IsEquipped() then
 		error("Tool must be equipped when calling RegisterHit()")
 	end
-	local hitData
-	if typeof(hit) == "Instance" then
-		hitData = {
-			Instance = hit,
-		}
-	elseif typeof(hit) == "RaycastResult" then
-		hitData = {
-			Instance = hit.Instance,
-			Normal = hit.Normal,
-			Material = hit.Material,
-			Position = hit.Position,
-		}
+	if RunService:IsClient() then
+		local hitData
+		if typeof(hit) == "Instance" then
+			hitData = {
+				Instance = hit,
+			}
+		elseif typeof(hit) == "RaycastResult" then
+			hitData = {
+				Instance = hit.Instance,
+				Normal = hit.Normal,
+				Material = hit.Material,
+				Position = hit.Position,
+			}
+		end
+		ToolNetwork.fireHit(self:GetOwner(), self.Tool, abilityId, hitData)
 	end
-	ToolNetwork.fireHit(self:GetOwner(), self.Tool, abilityId, hitData)
+	local oldHits = self:GetUseHits(abilityId)
+	ToolAbility.setAbilityAttribute(self.Tool, abilityId, ToolAbility.Attributes.UseHits, oldHits + 1)
 end
 
 function Tool.CancelUse(self: CustomTool, abilityId: string, player: Player?): ()
@@ -409,6 +397,10 @@ function Tool.CancelUse(self: CustomTool, abilityId: string, player: Player?): (
 	local now = workspace:GetServerTimeNow()
 	ToolAbility.setAbilityAttribute(self.Tool, abilityId, ToolAbility.Attributes.UseCancelled, now)
 	ToolNetwork.fireCancel(player or self:GetOwner(), self.Tool, abilityId)
+end
+
+function Tool.DoCooldown(self: CustomTool, abilityId: string): ()
+	ToolAbility.setAbilityAttribute(self.Tool, abilityId, ToolAbility.Attributes.LastCooldown, workspace:GetServerTimeNow())
 end
 
 return Tool

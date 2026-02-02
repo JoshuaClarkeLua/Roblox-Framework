@@ -3,6 +3,7 @@ local ContextActionService = game:GetService("ContextActionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
+local ServerScriptService = game:GetService("ServerScriptService")
 local UserInputService = game:GetService("UserInputService")
 
 local Assert = require(ReplicatedStorage.Modules.Utils.Assert)
@@ -15,7 +16,7 @@ local Trove = require(ReplicatedStorage.Packages.Trove)
 
 -- Types
 export type CustomTool = Tool.CustomTool
-export type Ability = Tool.Ability
+export type AbilityClient = Tool.AbilityClient
 export type AbilityServer = Tool.AbilityServer
 export type AbilityConfig = Tool.AbilityConfig
 export type AbilityBindCallback = (
@@ -145,6 +146,37 @@ local function onPlayerRemoving(player: Player): ()
 	end
 end
 
+local function getToolClassesFolder(client: boolean?): Folder
+	local folder
+	if RunService:IsServer() and not client then
+		folder = ServerScriptService.Modules:FindFirstChild("ToolClasses")
+		if not folder or not folder:IsA("Folder") then
+			error(
+				`[ToolFramework]: expected 'Folder' at path 'ServerScriptService.Modules.ToolClasses', got {typeof(
+					folder
+				)}`
+			)
+		end
+	else
+		folder = ReplicatedStorage.Modules:FindFirstChild("ToolClasses")
+		if not folder or not folder:IsA("Folder") then
+			error(
+				`[ToolFramework]: expected 'Folder' at path 'ReplicatedStorage.Modules.ToolClasses', got {typeof(folder)}`
+			)
+		end
+	end
+	return folder
+end
+
+local function getToolClassFolder(toolClass: string, client: boolean?): Folder
+	local mainFolder = getToolClassesFolder(client)
+	local folder = mainFolder:FindFirstChild(toolClass)
+	if not folder then
+		error(`[ToolFramework]: Tool Class '{toolClass}' does not exist at path '{mainFolder:GetFullName()}'!`)
+	end
+	return folder
+end
+
 local function init(): ()
 	if initialized then
 		return
@@ -155,6 +187,7 @@ local function init(): ()
 	end
 	Players.PlayerAdded:Connect(onPlayerAdded)
 	Players.PlayerRemoving:Connect(onPlayerRemoving)
+	getToolClassesFolder() -- triggers an error if doesn't exist
 end
 
 function ToolFramework.initServer(): ()
@@ -167,11 +200,29 @@ function ToolFramework.initClientAsync(): ()
 	init()
 end
 
-function ToolFramework.makeTool(tool: Tool): CustomTool
-	return Tool.new(tool)
+function ToolFramework.hydrateTool(toolInstance: Tool, toolClass: string): CustomTool
+	local folder = getToolClassFolder(toolClass)
+	local clientFolder = getToolClassFolder(toolClass, true)
+
+	-- Create the tool
+	local tool = Tool.new(toolInstance)
+	-- Get the appropriate bind function
+	local bindFn = if RunService:IsServer() then tool.BindServer else tool.BindClient
+	-- Bind all of the abilities from the specified ToolClass
+	for _, module in ipairs(folder:GetChildren()) do
+		if module:IsA("ModuleScript") then
+			local bindName = module.Name
+			local abilityBind = require(module)
+			local clientModule = clientFolder:FindFirstChild(bindName)
+			local abilityBindClient = require(clientModule) :: AbilityClient
+			bindFn(tool, bindName, abilityBindClient.config, abilityBind)
+		end
+	end
+
+	return tool
 end
 
-function ToolFramework.giveTool(player: Player, tool: Tool, equip: boolean?): CustomTool
+function ToolFramework.giveTool(player: Player, toolInstance: Tool, toolClass: string, equip: boolean?): CustomTool
 	local backpack = player:FindFirstChild("Backpack")
 	local character = player.Character
 	if not backpack then
@@ -180,13 +231,14 @@ function ToolFramework.giveTool(player: Player, tool: Tool, equip: boolean?): Cu
 	if not character then
 		error("giveTool() failed: Player.Character is nil!")
 	end
-
-	tool.Parent = equip and character or backpack
-	return Tool.new(tool)
+	
+	local parent = equip and character or backpack
+	toolInstance.Parent = parent
+	return ToolFramework.hydrateTool(toolInstance, toolClass)
 end
 
-function ToolFramework.getTool(tool: Tool): CustomTool
-	return Tool.fromInstance(tool)
+function ToolFramework.getToolFromInstance(instance: Instance): CustomTool
+	return Tool.fromInstance(instance)
 end
 
 --[=[
@@ -261,12 +313,12 @@ function ToolFramework.onToolAdded(
 	end
 end
 
-function ToolFramework.defineAbility(ability: Ability): Ability
-	Assert.errorPrefix("Invalid Ability.bind: ", Assert.isValid(ability.bind, "function"))
+function ToolFramework.defineBindClient(ability: AbilityClient): AbilityClient
+	Assert.errorPrefix("Invalid AbilityClient.bind: ", Assert.isValid(ability.bind, "function"))
 	return ability
 end
 
-function ToolFramework.defineAbilityServer(abilityServer: AbilityServer): AbilityServer
+function ToolFramework.defineBindServer(abilityServer: AbilityServer): AbilityServer
 	Assert.errorPrefix("Invalid AbilityServer.onBind: ", Assert.isValid(abilityServer.onBind, "nil", "function"))
 	Assert.errorPrefix("Invalid AbilityServer.use: ", Assert.isValid(abilityServer.use, "nil", "function"))
 	Assert.errorPrefix("Invalid AbilityServer.hit: ", Assert.isValid(abilityServer.onBind, "nil", "function"))
@@ -274,20 +326,17 @@ function ToolFramework.defineAbilityServer(abilityServer: AbilityServer): Abilit
 	return abilityServer
 end
 
-function ToolFramework.defineAbilityConfig(abilityConfig: AbilityConfig): AbilityConfig
-	Assert.errorPrefix(
-		"Invalid AbilityConfig.UseMaxHits: ",
-		Assert.isValid(abilityConfig.UseMaxHits, "nil", "function")
-	)
+function ToolFramework.defineBindConfig(abilityConfig: AbilityConfig): AbilityConfig
+	Assert.errorPrefix("Invalid AbilityConfig.UseMaxHits: ", Assert.isValid(abilityConfig.UseMaxHits, "nil", "number"))
 	Assert.errorPrefix(
 		"Invalid AbilityConfig.UseCooldown: ",
-		Assert.isValid(abilityConfig.UseCooldown, "nil", "function")
+		Assert.isValid(abilityConfig.UseCooldown, "nil", "number")
 	)
 	Assert.errorPrefix(
 		"Invalid AbilityConfig.UseDuration: ",
-		Assert.isValid(abilityConfig.UseDuration, "nil", "function")
+		Assert.isValid(abilityConfig.UseDuration, "nil", "number")
 	)
-	Assert.errorPrefix("Invalid AbilityConfig.Range: ", Assert.isValid(abilityConfig.Range, "nil", "function"))
+	Assert.errorPrefix("Invalid AbilityConfig.Range: ", Assert.isValid(abilityConfig.Range, "nil", "number"))
 	return abilityConfig
 end
 

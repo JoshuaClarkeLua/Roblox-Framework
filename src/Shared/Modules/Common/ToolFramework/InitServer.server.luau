@@ -161,20 +161,16 @@ ToolNetwork._listenForUseRemote(function(player: Player, abilityId: string)
 	end
 	local tool = ToolCommon.getPlayerEquippedTool(player)
 	local customTool = Tool.fromInstance(tool)
-	if customTool and customTool:CanUse(abilityId) then
-		local toolUse = getToolUse(player, tool)
-		if toolUse then
-			toolUse:Remove(abilityId)
-		end
-		ToolAbility.setAbilityAttribute(tool, abilityId, ToolAbility.Attributes.LastUse, workspace:GetServerTimeNow())
-		ToolAbility.setAbilityAttribute(tool, abilityId, ToolAbility.Attributes.UseHits, 0)
-
-		if customTool:GetUseDuration(abilityId) ~= math.huge then
-			createUseThread(player, tool, abilityId)
-		end
-
-		ToolNetwork.fireUse(player, tool, abilityId)
+	local toolUse = getToolUse(player, tool)
+	if toolUse then
+		toolUse:Remove(abilityId)
 	end
+
+	if customTool:GetUseDuration(abilityId) ~= math.huge then
+		createUseThread(player, tool, abilityId)
+	end
+
+	ToolNetwork.fireUse(player, tool, abilityId)
 end)
 ToolNetwork._listenForHitRemote(function(player: Player, abilityId: string, hitData: HitData)
 	if typeof(abilityId) ~= "string" then
@@ -190,8 +186,6 @@ ToolNetwork._listenForHitRemote(function(player: Player, abilityId: string, hitD
 	local tool = ToolCommon.getPlayerEquippedTool(player)
 	local customTool = Tool.fromInstance(tool)
 	if customTool and customTool:CanHit(abilityId) and validateToolHit(player, tool, abilityId, hitData) then
-		local oldHits = customTool:GetUseHits(abilityId)
-		ToolAbility.setAbilityAttribute(tool, abilityId, ToolAbility.Attributes.UseHits, oldHits + 1)
 		ToolNetwork.fireHit(player, tool, abilityId, hitData)
 	end
 end)
