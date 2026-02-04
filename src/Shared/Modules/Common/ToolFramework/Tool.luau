@@ -44,15 +44,34 @@ function Tool.new(tool: Tool)
 	local self = setmetatable({}, Tool)
 	local player = ToolCommon.getToolPlayer(tool)
 	if not player then
-		error("Failed to create Tool object because Player could not be resolved. Parent the tool to a Player's Backpack or Character.")
+		error("Failed to create Tool: 'Player' could not be resolved. Parent the tool to a Player's Backpack or Character.")
 	end
+	local backpack =  player and player:FindFirstChildWhichIsA("Backpack")
+	if not backpack then
+		error("Failed to create Tool: Player.Backpack is nil!")
+	end
+	local character = player and player.Character
+	local animator = character and character:FindFirstChildWhichIsA("Animator", true) :: Animator
+	if not animator then
+		error("Failed to create Tool: 'Animator' could not be resolved.")
+	end
+	local humanoid = animator.Parent :: Humanoid
 
 	self.Trove = Trove.new()
 	self.Tool = tool
+	self.Player = player
+	self.Character = character
+	self.Humanoid = humanoid
+	self.Animator = animator
+	self.Backpack = backpack
+	self.Activated = tool.Activated
 	self.BoundAbilities = {} :: { [string]: { Config: AbilityConfig, BindTrove: Trove.Trove } }
 
 	self.Trove:Connect(tool.AncestryChanged, function()
-		if not ToolCommon.getToolPlayer(tool) then
+		local parent = self.Tool.Parent
+		local character = self.Character
+		local backpack = self.Backpack
+		if not character or not backpack or (parent ~= self.Character and parent ~= backpack) then
 			self:Destroy()
 			warn("Tool object was destroyed because Player could not be resolved.")
 		end
@@ -83,14 +102,6 @@ function Tool.IsEquipped(self: CustomTool): boolean
 		return ToolCommon.isEquippedByPlayer(self.Tool, Players.LocalPlayer)
 	end
 	return ToolCommon.isEquipped(self.Tool)
-end
-
-function Tool.GetOwner(self: CustomTool): Player
-	local owner = ToolCommon.getToolPlayer(self.Tool)
-	if not owner then
-		error("Tool does not have a valid owner Player.")
-	end
-	return owner
 end
 
 --ABILITIES------------------------------------------
@@ -355,7 +366,7 @@ function Tool.RegisterUse(self: CustomTool, abilityId: string): ()
 	ToolAbility.setAbilityAttribute(self.Tool, abilityId, ToolAbility.Attributes.LastUse, t)
 	ToolAbility.setAbilityAttribute(self.Tool, abilityId, ToolAbility.Attributes.UseHits, 0)
 	if RunService:IsClient() then
-		ToolNetwork.fireUse(self:GetOwner(), self.Tool, abilityId)
+		ToolNetwork.fireUse(self.Player, self.Tool, abilityId)
 	end
 	return true
 end
@@ -381,7 +392,7 @@ function Tool.RegisterHit(self: CustomTool, abilityId: string, hit: BasePart | R
 				Position = hit.Position,
 			}
 		end
-		ToolNetwork.fireHit(self:GetOwner(), self.Tool, abilityId, hitData)
+		ToolNetwork.fireHit(self.Player, self.Tool, abilityId, hitData)
 	end
 	local oldHits = self:GetUseHits(abilityId)
 	ToolAbility.setAbilityAttribute(self.Tool, abilityId, ToolAbility.Attributes.UseHits, oldHits + 1)
@@ -396,7 +407,7 @@ function Tool.CancelUse(self: CustomTool, abilityId: string, player: Player?): (
 	end
 	local now = workspace:GetServerTimeNow()
 	ToolAbility.setAbilityAttribute(self.Tool, abilityId, ToolAbility.Attributes.UseCancelled, now)
-	ToolNetwork.fireCancel(player or self:GetOwner(), self.Tool, abilityId)
+	ToolNetwork.fireCancel(player or self.Player, self.Tool, abilityId)
 end
 
 function Tool.DoCooldown(self: CustomTool, abilityId: string): ()
