@@ -1,5 +1,5 @@
 {
-    "name": "COOL MINING GAME BRO",
+    "name": "Gold Haven",
     "servePlaceIds": [125465989428281],
     "tree": {
       "$className": "DataModel",
@@ -33,6 +33,10 @@
         "Scripts": {
           "$className": "Folder",
           "$path": "src/Server/Scripts"
+        },
+        "Data": {
+          "$className": "Folder",
+          "$path": "src/Server/Data"
         }
       },
   

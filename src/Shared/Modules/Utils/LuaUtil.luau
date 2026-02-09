@@ -94,7 +94,12 @@ do
 	]=]
 	function module.stringToDisplayName(str: string): string
 		if str == "" then return str end
-		str = str:gsub("[_:,%.%-]", " "):lower()
+		--str = str:gsub("[_:,%.%-]", " "):lower()
+		str = str
+			:gsub("[_:%-%,%.]", " ")           -- common delimiters → space
+			--:gsub("(%u)(%u%l)", "%1 %2")       -- XMLHttpRequest → XML HttpRequest
+			:gsub("(%l)(%u)", "%1 %2")         -- camelCase → camel Case
+			:gsub("%s+", " ")                   -- collapse multiple spaces
 		local result = {}
 	
 		for word in str:gmatch("%S+") do
