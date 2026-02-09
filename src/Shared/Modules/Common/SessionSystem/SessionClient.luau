@@ -107,7 +107,7 @@ function SessionClient.waitForSession(player: Player): Session?
 		session = SessionClient.getSession(player)
 	else
 		local thread = coroutine.running()
-		local conn = OnSessionReceived:Connect(function(p, s)
+		local conn = OnSessionReceived:Connect(function(p, sessionw)
 			if p == player then
 				coroutine.resume(thread, session)
 			end
