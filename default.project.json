@@ -32,6 +32,10 @@
         "Scripts": {
           "$className": "Folder",
           "$path": "src/Server/Scripts"
+        },
+        "Data": {
+          "$className": "Folder",
+          "$path": "src/Server/Data"
         }
       },
   
